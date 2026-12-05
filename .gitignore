@@ -8,9 +8,9 @@ frontend/dist/
 frontend/build/
 
 # Backend (Python)
-backend/.venv/
-backend/__pycache__/
-backend/*.pyc
+src/backend/.venv/
+src/backend/__pycache__/
+src/backend/*.pyc
 
 # Python environment files
 *.py[cod]
