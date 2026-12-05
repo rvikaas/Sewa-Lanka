@@ -8,6 +8,9 @@ class CitizenProfileCreate(BaseSchema):
     full_name: str = Field(min_length=2, max_length=120)
     phone: str | None = Field(default=None, max_length=20)
     address: str | None = Field(default=None, max_length=255)
+    location: str | None = Field(default=None, max_length=255)
+    preferred_language: str | None = Field(default=None, max_length=100)
+    is_active: bool = Field(default=True)
 
     @field_validator("full_name")
     @classmethod

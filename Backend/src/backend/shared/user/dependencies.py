@@ -1,26 +1,27 @@
+
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from supabase import AuthApiError
-from sqlalchemy import select
+from supabase_auth.errors import AuthApiError
 from sqlalchemy.ext.asyncio import AsyncSession
+from uuid import UUID
 
 from database.supabase import supabase
 from database.database import get_db
 from models.user import User
 from shared.user.enum import UserRole
+from shared.user.user_repository import UserRepository
 
 security = HTTPBearer()
 
 
-async def get_current_user(
-    credentials: HTTPAuthorizationCredentials = Depends(security),
-    db: AsyncSession = Depends(get_db)
+async def get_authenticated_auth_user(
+    credentials: HTTPAuthorizationCredentials = Depends(security)
 ):
     token = credentials.credentials
 
     try:
         response = supabase.auth.get_user(token)
-        auth_user_id = response.user.id
+        return response.user
 
     except AuthApiError:
         raise HTTPException(
@@ -28,16 +29,20 @@ async def get_current_user(
             detail="Invalid or expired token"
         )
 
-    result = await db.execute(
-        select(User).where(User.id == auth_user_id)
+
+async def get_current_user(
+    auth_user=Depends(get_authenticated_auth_user),
+    db: AsyncSession = Depends(get_db)
+):
+    user = await UserRepository.get_by_id(
+        db,
+        UUID(auth_user.id)
     )
 
-    user = result.scalar_one_or_none()
-
-    if user is None:
+    if not user:
         raise HTTPException(
-            status_code=403,
-            detail="User not found"
+            status_code=404,
+            detail="User profile not found"
         )
 
     return user
