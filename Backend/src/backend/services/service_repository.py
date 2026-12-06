@@ -9,6 +9,8 @@ from models.event_service import EventService
 from models.mobile_event import MobileEvent
 from models.service import Service
 from models.service_availability import ServiceAvailability
+from models.citizen_request import CitizenRequest
+from models.user import User
 
 
 class ServiceRepository:
@@ -77,18 +79,58 @@ class ServiceRepository:
         return result.scalar_one_or_none()
 
     @staticmethod
-    async def update_event_response(
+    async def get_event_for_update(
         db: AsyncSession,
-        assignment: EventService,
-        response: str
+        event_id: UUID
+    ):
+        result = await db.execute(
+            select(MobileEvent)
+            .where(MobileEvent.event_id == event_id)
+            .with_for_update()
+        )
+
+        return result.scalar_one_or_none()
+
+    @staticmethod
+    async def get_event_assignments(
+        db: AsyncSession,
+        event_id: UUID
+    ):
+        result = await db.execute(
+            select(EventService)
+            .where(EventService.event_id == event_id)
+            .with_for_update()
+        )
+
+        return result.scalars().all()
+
+    @staticmethod
+    async def get_event_citizens(
+        db: AsyncSession,
+        event_id: UUID
+    ):
+        result = await db.execute(
+            select(User.id, User.preferred_language)
+            .join(CitizenRequest, CitizenRequest.citizen_id == User.id)
+            .where(CitizenRequest.event_id == event_id)
+            .distinct()
+        )
+
+        return result.all()
+
+    @staticmethod
+    async def commit_event_workflow(
+        db: AsyncSession,
+        event: MobileEvent,
+        assignments: list[EventService],
+        announcements: list[EventAnnouncement] | None = None
     ):
         try:
-            assignment.confirmation_status = response
-            assignment.responded_at = datetime.now(timezone.utc)
+            db.add(event)
+            db.add_all(assignments)
+            if announcements:
+                db.add_all(announcements)
             await db.commit()
-            await db.refresh(assignment)
-
-            return assignment
 
         except Exception:
             await db.rollback()
@@ -107,7 +149,8 @@ class ServiceRepository:
             )
             .where(
                 EventService.service_id == service_id,
-                EventAnnouncement.status == "published"
+                EventAnnouncement.status == "published",
+                EventAnnouncement.citizen_id.is_(None)
             )
             .order_by(EventAnnouncement.created_at.desc())
         )
@@ -129,7 +172,8 @@ class ServiceRepository:
             .where(
                 EventService.service_id == service_id,
                 EventAnnouncement.announcement_id == announcement_id,
-                EventAnnouncement.status == "published"
+                EventAnnouncement.status == "published",
+                EventAnnouncement.citizen_id.is_(None)
             )
         )
 

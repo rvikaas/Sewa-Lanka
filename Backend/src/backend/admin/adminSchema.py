@@ -6,7 +6,6 @@ from shared.schemas.base import BaseSchema
 from shared.schemas.schema import EventStatus
 
 
-
 # -------------------------
 # Mobile Events
 # -------------------------
@@ -15,34 +14,14 @@ class MobileEventCreate(BaseSchema):
     event_name: str = Field(min_length=3, max_length=200)
     target_location: str = Field(min_length=2, max_length=255)
     submission_deadline: datetime
-    start_datetime: datetime
-    end_datetime: datetime | None = None
     venue: str | None = None
-    status: EventStatus = EventStatus.DRAFT
 
-    @field_validator(
-        "submission_deadline",
-        "start_datetime",
-        "end_datetime"
-    )
+    @field_validator("submission_deadline")
     @classmethod
     def validate_timezone(cls, value):
-        if value is not None and value.utcoffset() is None:
+        if value.utcoffset() is None:
             raise ValueError("Datetime values must include a timezone")
         return value
-
-    @model_validator(mode="after")
-    def validate_event_dates(self):
-        if self.submission_deadline >= self.start_datetime:
-            raise ValueError("Submission deadline must be before event start")
-
-        if (
-            self.end_datetime is not None
-            and self.end_datetime <= self.start_datetime
-        ):
-            raise ValueError("Event end must be after event start")
-
-        return self
 
 
 class MobileEventUpdate(BaseSchema):

@@ -16,3 +16,10 @@ class RequestClassification(BaseModel):
     service_id: str | None = Field(
         description="Exact service UUID from the available service list, or null"
     )
+
+
+class EventAnnouncementContent(BaseModel):
+    content: str = Field(
+        min_length=1,
+        description="A concise, factual citizen announcement in the requested language"
+    )

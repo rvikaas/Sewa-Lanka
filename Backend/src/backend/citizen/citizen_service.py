@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from uuid import UUID
 
 from fastapi import HTTPException, status
@@ -11,6 +12,15 @@ from gemini.gemini import classify_request
 
 
 class CitizenRequestService:
+
+    @staticmethod
+    async def get_announcements(
+        db: AsyncSession,
+        citizen_id: UUID
+    ):
+        return await CitizenRequestRepository.get_announcements_by_citizen(
+            db, citizen_id
+        )
 
     @staticmethod
     async def get_requests(
@@ -61,15 +71,23 @@ class CitizenRequestService:
         mime_type: str | None
     ):
 
-        # 1. Check whether the event exists
-        event_exists = await CitizenRequestRepository.event_exists(
-            db, event_id
-        )
-
-        if not event_exists:
+        event = await CitizenRequestRepository.get_event(db, event_id)
+        if not event:
             raise HTTPException(
                 status_code=404,
                 detail="Event not found"
+            )
+
+        if event.status != "draft":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Requests are not being accepted for this event"
+            )
+
+        if datetime.now(timezone.utc) > event.submission_deadline:
+            raise HTTPException(
+                status_code=status.HTTP_410_GONE,
+                detail="The submission deadline has passed"
             )
 
         # 2. Get services participating in this event
@@ -153,7 +171,35 @@ class CitizenRequestService:
             status="pending"
         )
 
-        # 9. Save through repository
-        return await CitizenRequestRepository.create(
-            db, new_request
+        # Recheck under a row lock so a request cannot commit after its deadline.
+        event = await CitizenRequestRepository.get_event(
+            db, event_id, for_update=True
+        )
+
+        if not event:
+            await db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Event not found"
+            )
+
+        if event.status != "draft":
+            await db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Requests are not being accepted for this event"
+            )
+
+        if datetime.now(timezone.utc) > event.submission_deadline:
+            await db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_410_GONE,
+                detail="The submission deadline has passed"
+            )
+
+        # Save the request and its event/service assignment atomically.
+        return await CitizenRequestRepository.create_request_and_update_event_service(
+            db,
+            new_request,
+            UUID(classification.service_id)
         )

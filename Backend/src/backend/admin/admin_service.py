@@ -21,6 +21,7 @@ class AdminService:
     ):
         event = MobileEvent(
             created_by_user_id=created_by_user_id,
+            status="draft",
             **data.model_dump()
         )
 

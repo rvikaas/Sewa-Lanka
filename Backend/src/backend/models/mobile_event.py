@@ -35,6 +35,10 @@ class MobileEvent(Base):
         DateTime(timezone=True), nullable=False
     )
 
+    availability_search_after: Mapped[DateTime | None] = mapped_column(
+        DateTime(timezone=True)
+    )
+
     venue: Mapped[str | None] = mapped_column(Text)
 
     start_datetime: Mapped[DateTime | None] = mapped_column(

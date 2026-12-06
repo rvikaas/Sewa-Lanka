@@ -4,7 +4,10 @@ import json
 from google import genai
 from google.genai import types
 
-from gemini.llm_schema import RequestClassification
+from gemini.llm_schema import (
+    EventAnnouncementContent,
+    RequestClassification,
+)
 
 
 client = genai.Client(
@@ -112,3 +115,38 @@ the structured response.
         raise ValueError("Gemini returned an invalid response")
 
     return RequestClassification.model_validate(response.parsed)
+
+
+async def generate_event_announcement(
+    event_details: dict,
+    language: str
+) -> EventAnnouncementContent:
+    prompt = f"""
+Write a concise public announcement for citizens about this mobile service event.
+Use only the supplied details. Do not invent dates, services, locations, or
+other facts. Write the announcement entirely in the requested language.
+Include the event name, location, event date/time, venue when provided, and
+the citizen submission deadline when relevant.
+
+REQUESTED LANGUAGE: {language}
+
+EVENT DETAILS:
+{json.dumps(event_details, ensure_ascii=False, default=str)}
+
+Return only the structured response. Do not include Markdown or text outside it.
+"""
+
+    response = await client.aio.models.generate_content(
+        model=os.getenv("GEMINI_MODEL", "gemini-4-hydrogen"),
+        contents=[prompt],
+        config=types.GenerateContentConfig(
+            response_mime_type="application/json",
+            response_schema=EventAnnouncementContent,
+            temperature=0
+        )
+    )
+
+    if response.parsed is None:
+        raise ValueError("Gemini returned an invalid announcement")
+
+    return EventAnnouncementContent.model_validate(response.parsed)

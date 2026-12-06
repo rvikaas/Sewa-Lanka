@@ -1,3 +1,4 @@
+from datetime import datetime
 from uuid import UUID
 from pydantic import Field, field_validator, model_validator
 
@@ -62,3 +63,12 @@ class CitizenRequestFilters(BaseSchema):
 class CitizenEventFilters(BaseSchema):
     district: str | None = None
     status: str | None = None
+
+
+class CitizenAnnouncementRead(BaseSchema):
+    announcement_id: UUID
+    event_id: UUID
+    announcement_type: str
+    language: str
+    content: str
+    published_at: datetime
