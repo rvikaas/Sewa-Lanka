@@ -26,12 +26,33 @@ class CitizenProfileUpdate(BaseSchema):
     full_name: str | None = Field(default=None, min_length=2, max_length=120)
     phone: str | None = Field(default=None, max_length=20)
     address: str | None = Field(default=None, max_length=255)
+    location: str | None = Field(default=None, max_length=255)
+    preferred_language: str | None = Field(default=None, max_length=100)
 
     @model_validator(mode="after")
     def check_update_fields(self):
         if not self.model_fields_set:
             raise ValueError("At least one field must be provided")
+        if "full_name" in self.model_fields_set and self.full_name is None:
+            raise ValueError("full_name cannot be null")
+        if "address" in self.model_fields_set and "location" in self.model_fields_set:
+            raise ValueError("Provide either address or location, not both")
         return self
+
+
+class CitizenFeedbackCreate(BaseSchema):
+    event_id: UUID
+    rating: int = Field(ge=1, le=5)
+    comment: str | None = Field(default=None, max_length=2000)
+
+
+class CitizenFeedbackRead(BaseSchema):
+    feedback_id: UUID
+    event_id: UUID
+    citizen_id: UUID
+    rating: int
+    comment: str | None = None
+    submitted_at: datetime
 
 
 class CitizenRequestCreate(BaseSchema):

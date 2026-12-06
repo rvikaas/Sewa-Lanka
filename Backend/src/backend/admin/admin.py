@@ -10,6 +10,7 @@ from admin.adminSchema import (
     MobileEventCreate,
 )
 from admin.admin_service import AdminService
+from citizen.citizenSchema import CitizenFeedbackRead
 from database.database import get_db
 from models.user import User
 from shared.schemas.schema import CitizenRequestRead, MobileEventRead
@@ -71,6 +72,17 @@ async def get_requests(
     user: User = Depends(require_roles(UserRole.ADMIN))
 ):
     return await AdminService.get_requests(db)
+
+
+@admin_router.get(
+    "/feedback",
+    response_model=list[CitizenFeedbackRead]
+)
+async def get_feedback(
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_roles(UserRole.ADMIN))
+):
+    return await AdminService.get_feedback(db)
 
 
 @admin_router.get(

@@ -9,9 +9,12 @@ from services.serviceSchema import (
     ServiceAvailabilityBatchCreate,
     ServiceAnnouncementRead,
     ServiceAvailabilityRead,
+    ServiceProfileRead,
+    ServiceProfileUpdate,
 )
 from services.service_service import ServiceService
 from shared.schemas.schema import MobileEventRead
+from citizen.citizenSchema import CitizenFeedbackRead
 from shared.user.dependencies import require_roles
 from shared.user.enum import UserRole
 
@@ -42,6 +45,18 @@ async def get_event(
     user: User = Depends(require_roles(UserRole.SERVICE_OFFICER))
 ):
     return await ServiceService.get_event(db, user.id, event_id)
+
+
+@service_router.patch(
+    "/profile",
+    response_model=ServiceProfileRead
+)
+async def update_profile(
+    data: ServiceProfileUpdate,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_roles(UserRole.SERVICE_OFFICER))
+):
+    return await ServiceService.update_profile(db, user.id, data)
 
 
 @service_router.post(
@@ -102,6 +117,17 @@ async def get_availability(
     user: User = Depends(require_roles(UserRole.SERVICE_OFFICER))
 ):
     return await ServiceService.get_availability(db, user.id)
+
+
+@service_router.get(
+    "/feedback",
+    response_model=list[CitizenFeedbackRead]
+)
+async def get_feedback(
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_roles(UserRole.SERVICE_OFFICER))
+):
+    return await ServiceService.get_feedback(db, user.id)
 
 
 @service_router.post(

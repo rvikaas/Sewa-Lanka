@@ -9,11 +9,15 @@ from models.event_announcement import EventAnnouncement
 from models.event_service import EventService
 from models.mobile_event import MobileEvent
 from models.service import Service
+from citizen.feedback_service import CitizenFeedbackService
 from services.availability_scheduler import (
     find_common_availability,
     get_service_availability_ranges,
 )
-from services.serviceSchema import ServiceAvailabilityBatchCreate
+from services.serviceSchema import (
+    ServiceAvailabilityBatchCreate,
+    ServiceProfileUpdate,
+)
 from services.service_repository import ServiceRepository
 
 
@@ -62,6 +66,22 @@ class ServiceService:
             )
 
         return event
+
+    @staticmethod
+    async def update_profile(
+        db: AsyncSession,
+        user_id: UUID,
+        data: ServiceProfileUpdate
+    ):
+        service = await ServiceService._get_service(db, user_id)
+        return await ServiceRepository.update_service(
+            db, service, data.model_dump(exclude_unset=True)
+        )
+
+    @staticmethod
+    async def get_feedback(db: AsyncSession, user_id: UUID):
+        service = await ServiceService._get_service(db, user_id)
+        return await CitizenFeedbackService.get_by_service(db, service.service_id)
 
     @staticmethod
     async def respond_to_event(

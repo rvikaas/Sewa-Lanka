@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from admin.adminSchema import AnnouncementCreate, MobileEventCreate
 from admin.admin_repository import AdminRepository
 from admin.event_repository import EventRepository
+from citizen.feedback_service import CitizenFeedbackService
 from models.citizen_request import CitizenRequest
 from models.event_announcement import EventAnnouncement
 from models.mobile_event import MobileEvent
@@ -46,6 +47,10 @@ class AdminService:
     @staticmethod
     async def get_requests(db: AsyncSession):
         return await AdminRepository.get_requests(db)
+
+    @staticmethod
+    async def get_feedback(db: AsyncSession):
+        return await CitizenFeedbackService.get_all(db)
 
     @staticmethod
     async def get_request(

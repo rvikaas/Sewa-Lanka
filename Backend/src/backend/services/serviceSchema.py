@@ -13,6 +13,29 @@ class ServiceRequestStatusUpdate(BaseSchema):
     status: RequestStatus
 
 
+class ServiceProfileUpdate(BaseSchema):
+    contact_phone: str | None = Field(default=None, max_length=20)
+    contact_email: str | None = Field(default=None, max_length=320)
+
+    @model_validator(mode="after")
+    def check_update_fields(self):
+        if not self.model_fields_set:
+            raise ValueError("At least one field must be provided")
+        return self
+
+
+class ServiceProfileRead(BaseSchema):
+    service_id: UUID
+    user_id: UUID
+    service_name: str
+    description: str | None = None
+    contact_phone: str | None = None
+    contact_email: str | None = None
+    has_sinhala_officers: bool
+    has_tamil_officers: bool
+    is_active: bool
+
+
 class ServiceRequestFilters(BaseSchema):
     status: RequestStatus | None = None
     event_id: UUID | None = None

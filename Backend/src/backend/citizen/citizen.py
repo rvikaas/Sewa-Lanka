@@ -14,14 +14,34 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from database.database import get_db
 from models.user import User
 from shared.schemas.schema import CitizenRequestRead
+from citizen.citizenSchema import CitizenFeedbackCreate, CitizenFeedbackRead
 from citizen.citizen_service import CitizenRequestService
+from citizen.feedback_service import CitizenFeedbackService
 from shared.user.dependencies import require_roles
 from shared.user.enum import UserRole
+
+feedback_router = APIRouter(
+    prefix="/api/citizen/feedback",
+    tags=["citizen"]
+)
 
 citizen_router = APIRouter(
     prefix="/api/citizen/request",
     tags=["citizen"]
 )
+
+
+@feedback_router.post(
+    "",
+    response_model=CitizenFeedbackRead,
+    status_code=status.HTTP_201_CREATED
+)
+async def submit_feedback(
+    data: CitizenFeedbackCreate,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_roles(UserRole.CITIZEN))
+):
+    return await CitizenFeedbackService.create(db, user.id, data)
 
 
 @citizen_router.get(

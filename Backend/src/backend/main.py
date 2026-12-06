@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from admin.admin import admin_router
 from citizen.announcement import citizen_announcement_router
 from shared.user.user import user_router
-from citizen.citizen import citizen_router
+from citizen.citizen import citizen_router, feedback_router
 from services.service import service_router
 from services.event_scheduler import run_event_scheduler
 
@@ -41,6 +41,7 @@ app.add_middleware(
 
 app.include_router(user_router)
 app.include_router(citizen_router)
+app.include_router(feedback_router)
 app.include_router(citizen_announcement_router)
 app.include_router(admin_router)
 app.include_router(service_router)

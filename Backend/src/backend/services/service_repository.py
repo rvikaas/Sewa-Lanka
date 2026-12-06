@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 from uuid import UUID
 
 from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.event_announcement import EventAnnouncement
@@ -25,6 +26,18 @@ class ServiceRepository:
         )
 
         return result.scalar_one_or_none()
+
+    @staticmethod
+    async def update_service(db: AsyncSession, service: Service, fields: dict):
+        try:
+            for field, value in fields.items():
+                setattr(service, field, value)
+            await db.commit()
+            await db.refresh(service)
+            return service
+        except SQLAlchemyError:
+            await db.rollback()
+            raise
 
     @staticmethod
     async def get_events(
