@@ -37,6 +37,7 @@ class CitizenRequest(Base):
 
     assigned_service_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True),
+        ForeignKey("services.service_id"),
         nullable=True,
     )
 
@@ -57,11 +58,6 @@ class CitizenRequest(Base):
     )
 
     __table_args__ = (
-        ForeignKeyConstraint(
-            ["event_id", "assigned_service_id"],
-            ["event_services.event_id", "event_services.service_id"],
-            name="fk_request_event_service",
-        ),
         CheckConstraint(
             "completed_at IS NULL OR completed_at >= submitted_at",
             name="check_request_completion_date",

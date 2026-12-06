@@ -36,7 +36,6 @@ class MobileEvent(Base):
     )
 
     venue: Mapped[str | None] = mapped_column(Text)
-    venue_address: Mapped[str | None] = mapped_column(Text)
 
     start_datetime: Mapped[DateTime | None] = mapped_column(
         DateTime(timezone=True)
