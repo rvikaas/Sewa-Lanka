@@ -46,8 +46,6 @@ class CitizenRequest(Base):
 
     status: Mapped[str] = mapped_column(Text, nullable=False)
 
-    officer_note: Mapped[str | None] = mapped_column(Text)
-
     submitted_at: Mapped[DateTime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
