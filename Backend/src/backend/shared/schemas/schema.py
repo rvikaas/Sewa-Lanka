@@ -22,15 +22,17 @@ class UserRead(BaseSchema):
 
 
 class MobileEventRead(BaseSchema):
-    id: UUID
-    title: str
-    description: str
-    event_date: date
-    start_time: time
-    end_time: time
-    location: str
-    district: str
+    event_id: UUID
+    created_by_user_id: UUID
+    event_name: str
+    target_location: str
+    submission_deadline: datetime
+    venue: str | None = None
+    venue_address: str | None = None
+    start_datetime: datetime | None = None
+    end_datetime: datetime | None = None
     status: EventStatus
+    demand_analysis: str | None = None
     created_at: datetime
 
 
@@ -40,14 +42,16 @@ class EventServiceRead(BaseSchema):
 
 
 class CitizenRequestRead(BaseSchema):
-    id: UUID
+    request_id: UUID
     citizen_id: UUID
     event_id: UUID
-    title: str
-    description: str
     assigned_service_id: UUID | None = None
+    input_type: str
+    input_language: str
+    request_text: str
     status: RequestStatus
-    created_at: datetime
+    submitted_at: datetime
+    completed_at: datetime | None = None
 
 
 class AnnouncementRead(BaseSchema):

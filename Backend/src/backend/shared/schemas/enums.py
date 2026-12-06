@@ -8,6 +8,7 @@ class EventStatus(str, Enum):
 
 
 class RequestStatus(str, Enum):
+    PENDING = "pending"
     SUBMITTED = "submitted"
     ASSIGNED = "assigned"
     IN_PROGRESS = "in_progress"
