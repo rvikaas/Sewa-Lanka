@@ -1,5 +1,5 @@
 from uuid import UUID
-from datetime import date, time
+from datetime import date, datetime, time
 from pydantic import Field, field_validator, model_validator
 
 from shared.schemas.base import BaseSchema
@@ -12,19 +12,36 @@ from shared.schemas.schema import EventStatus
 # -------------------------
 
 class MobileEventCreate(BaseSchema):
-    title: str = Field(min_length=3, max_length=200)
-    description: str = Field(min_length=10, max_length=3000)
-    event_date: date
-    start_time: time
-    end_time: time
-    location: str = Field(min_length=2, max_length=255)
-    district: str = Field(min_length=2, max_length=100)
+    event_name: str = Field(min_length=3, max_length=200)
+    target_location: str = Field(min_length=2, max_length=255)
+    submission_deadline: datetime
+    start_datetime: datetime
+    end_datetime: datetime | None = None
+    venue: str | None = None
     status: EventStatus = EventStatus.DRAFT
 
+    @field_validator(
+        "submission_deadline",
+        "start_datetime",
+        "end_datetime"
+    )
+    @classmethod
+    def validate_timezone(cls, value):
+        if value is not None and value.utcoffset() is None:
+            raise ValueError("Datetime values must include a timezone")
+        return value
+
     @model_validator(mode="after")
-    def validate_event_times(self):
-        if self.end_time <= self.start_time:
-            raise ValueError("End time must be after start time")
+    def validate_event_dates(self):
+        if self.submission_deadline >= self.start_datetime:
+            raise ValueError("Submission deadline must be before event start")
+
+        if (
+            self.end_datetime is not None
+            and self.end_datetime <= self.start_datetime
+        ):
+            raise ValueError("Event end must be after event start")
+
         return self
 
 
