@@ -1,0 +1,58 @@
+from uuid import UUID
+from datetime import datetime, date, time
+
+from shared.schemas.base import BaseSchema
+from shared.schemas.enums import EventStatus, RequestStatus
+from shared.user.enum import UserRole
+
+
+class UserRead(BaseSchema):
+    id: UUID
+    full_name: str
+    role: UserRole
+    phone: str | None = None
+    address: str | None = None
+    department_id: UUID | None = None
+
+
+# class DepartmentRead(BaseSchema):
+#     id: UUID
+#     name: str
+#     description: str | None = None
+
+
+class MobileEventRead(BaseSchema):
+    id: UUID
+    title: str
+    description: str
+    event_date: date
+    start_time: time
+    end_time: time
+    location: str
+    district: str
+    status: EventStatus
+    created_at: datetime
+
+
+class EventServiceRead(BaseSchema):
+    event_id: UUID
+    service_id: UUID
+
+
+class CitizenRequestRead(BaseSchema):
+    id: UUID
+    citizen_id: UUID
+    event_id: UUID
+    title: str
+    description: str
+    assigned_service_id: UUID | None = None
+    status: RequestStatus
+    created_at: datetime
+
+
+class AnnouncementRead(BaseSchema):
+    id: UUID
+    title: str
+    content: str
+    event_id: UUID | None = None
+    created_at: datetime
