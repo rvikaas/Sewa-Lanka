@@ -24,6 +24,20 @@ citizen_router = APIRouter(
 )
 
 
+@citizen_router.get(
+    "",
+    response_model=list[CitizenRequestRead]
+)
+async def get_requests(
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_roles(UserRole.CITIZEN))
+):
+    return await CitizenRequestService.get_requests(
+        db=db,
+        citizen_id=user.id
+    )
+
+
 @citizen_router.post(
     "",
     response_model=CitizenRequestRead,
@@ -91,4 +105,36 @@ async def create_request(
         message=message.strip() if has_message else None,
         audio_bytes=audio_bytes,
         mime_type=mime_type
+    )
+
+
+@citizen_router.get(
+    "/{request_id}",
+    response_model=CitizenRequestRead
+)
+async def get_request(
+    request_id: UUID,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_roles(UserRole.CITIZEN))
+):
+    return await CitizenRequestService.get_request(
+        db=db,
+        citizen_id=user.id,
+        request_id=request_id
+    )
+
+
+@citizen_router.delete(
+    "/{request_id}",
+    status_code=status.HTTP_204_NO_CONTENT
+)
+async def delete_request(
+    request_id: UUID,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_roles(UserRole.CITIZEN))
+):
+    await CitizenRequestService.delete_request(
+        db=db,
+        citizen_id=user.id,
+        request_id=request_id
     )

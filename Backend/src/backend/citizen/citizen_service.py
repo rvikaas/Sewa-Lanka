@@ -13,6 +13,45 @@ from gemini.gemini import classify_request
 class CitizenRequestService:
 
     @staticmethod
+    async def get_requests(
+        db: AsyncSession,
+        citizen_id: UUID
+    ):
+        return await CitizenRequestRepository.get_requests_by_citizen(
+            db, citizen_id
+        )
+
+    @staticmethod
+    async def get_request(
+        db: AsyncSession,
+        citizen_id: UUID,
+        request_id: UUID
+    ):
+        request = await CitizenRequestRepository.get_by_id(
+            db, citizen_id, request_id
+        )
+
+        if not request:
+            raise HTTPException(
+                status_code=404,
+                detail="Request not found"
+            )
+
+        return request
+
+    @staticmethod
+    async def delete_request(
+        db: AsyncSession,
+        citizen_id: UUID,
+        request_id: UUID
+    ):
+        request = await CitizenRequestService.get_request(
+            db, citizen_id, request_id
+        )
+
+        await CitizenRequestRepository.delete(db, request)
+
+    @staticmethod
     async def create_request(
         db: AsyncSession,
         citizen_id: UUID,

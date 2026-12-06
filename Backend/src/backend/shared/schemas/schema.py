@@ -40,14 +40,16 @@ class EventServiceRead(BaseSchema):
 
 
 class CitizenRequestRead(BaseSchema):
-    id: UUID
+    request_id: UUID
     citizen_id: UUID
     event_id: UUID
-    title: str
-    description: str
     assigned_service_id: UUID | None = None
+    input_type: str
+    input_language: str
+    request_text: str
     status: RequestStatus
-    created_at: datetime
+    submitted_at: datetime
+    completed_at: datetime | None = None
 
 
 class AnnouncementRead(BaseSchema):
