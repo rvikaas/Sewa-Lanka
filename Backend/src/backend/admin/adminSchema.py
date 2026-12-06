@@ -99,9 +99,30 @@ class CitizenRequestAssignment(BaseSchema):
 # -------------------------
 
 class AnnouncementCreate(BaseSchema):
-    title: str = Field(min_length=3, max_length=200)
-    content: str = Field(min_length=10, max_length=5000)
-    event_id: UUID | None = None
+    event_id: UUID
+    announcement_type: str = Field(min_length=2, max_length=100)
+    language: str = Field(min_length=2, max_length=50)
+    content: str = Field(min_length=1, max_length=5000)
+
+
+class AdminAnnouncementRead(BaseSchema):
+    announcement_id: UUID
+    event_id: UUID
+    announcement_type: str
+    language: str
+    content: str
+    status: str
+    created_at: datetime
+    published_at: datetime | None = None
+
+
+class AdminAvailabilityRead(BaseSchema):
+    availability_id: UUID
+    service_id: UUID
+    service_name: str
+    start_datetime: datetime
+    end_datetime: datetime
+    availability_status: str
 
 
 class AnnouncementUpdate(BaseSchema):
