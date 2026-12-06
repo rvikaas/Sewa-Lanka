@@ -105,7 +105,10 @@ class ServiceRepository:
                 EventService,
                 EventService.event_id == EventAnnouncement.event_id
             )
-            .where(EventService.service_id == service_id)
+            .where(
+                EventService.service_id == service_id,
+                EventAnnouncement.status == "published"
+            )
             .order_by(EventAnnouncement.created_at.desc())
         )
 
@@ -125,7 +128,8 @@ class ServiceRepository:
             )
             .where(
                 EventService.service_id == service_id,
-                EventAnnouncement.announcement_id == announcement_id
+                EventAnnouncement.announcement_id == announcement_id,
+                EventAnnouncement.status == "published"
             )
         )
 
