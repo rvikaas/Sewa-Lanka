@@ -10,6 +10,7 @@ class CitizenProfileCreate(BaseSchema):
     phone: str | None = Field(default=None, max_length=20)
     address: str | None = Field(default=None, max_length=255)
     location: str | None = Field(default=None, max_length=255)
+    district: str | None = Field(default=None, max_length=100)
     preferred_language: str | None = Field(default=None, max_length=100)
     is_active: bool = Field(default=True)
 
@@ -27,6 +28,7 @@ class CitizenProfileUpdate(BaseSchema):
     phone: str | None = Field(default=None, max_length=20)
     address: str | None = Field(default=None, max_length=255)
     location: str | None = Field(default=None, max_length=255)
+    district: str | None = Field(default=None, max_length=100)
     preferred_language: str | None = Field(default=None, max_length=100)
 
     @model_validator(mode="after")

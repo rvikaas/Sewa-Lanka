@@ -35,6 +35,7 @@ class UserService:
             full_name=data.full_name,
             phone=data.phone,
             location=data.location,
+            district=data.district,
             preferred_language=data.preferred_language,
             role=UserRole.CITIZEN.value,
             created_at=datetime.datetime.now()
