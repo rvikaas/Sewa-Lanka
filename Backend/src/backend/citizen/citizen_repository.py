@@ -36,6 +36,36 @@ class CitizenRequestRepository:
         return result.scalars().all()
 
     @staticmethod
+    async def get_announcement_by_id(
+        db: AsyncSession,
+        citizen_id: UUID,
+        announcement_id: UUID
+    ):
+        result = await db.execute(
+            select(EventAnnouncement)
+            .where(
+                EventAnnouncement.announcement_id == announcement_id,
+                EventAnnouncement.citizen_id == citizen_id,
+                EventAnnouncement.status == "published"
+            )
+            .with_for_update()
+        )
+        return result.scalar_one_or_none()
+
+    @staticmethod
+    async def save_announcement_read_state(
+        db: AsyncSession,
+        announcement: EventAnnouncement
+    ):
+        try:
+            await db.commit()
+            await db.refresh(announcement)
+            return announcement
+        except Exception:
+            await db.rollback()
+            raise
+
+    @staticmethod
     async def event_exists(
         db: AsyncSession,
         event_id: UUID

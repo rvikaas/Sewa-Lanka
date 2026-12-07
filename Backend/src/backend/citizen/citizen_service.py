@@ -23,6 +23,29 @@ class CitizenRequestService:
         )
 
     @staticmethod
+    async def mark_announcement_read(
+        db: AsyncSession,
+        citizen_id: UUID,
+        announcement_id: UUID
+    ):
+        announcement = await CitizenRequestRepository.get_announcement_by_id(
+            db, citizen_id, announcement_id
+        )
+        if not announcement:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Announcement not found"
+            )
+
+        if announcement.read_at is None:
+            announcement.read_at = datetime.now(timezone.utc)
+            return await CitizenRequestRepository.save_announcement_read_state(
+                db, announcement
+            )
+
+        return announcement
+
+    @staticmethod
     async def get_requests(
         db: AsyncSession,
         citizen_id: UUID

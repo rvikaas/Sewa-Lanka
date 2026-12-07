@@ -95,3 +95,4 @@ class CitizenAnnouncementRead(BaseSchema):
     language: str
     content: str
     published_at: datetime
+    read_at: datetime | None = None

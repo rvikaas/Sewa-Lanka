@@ -51,6 +51,10 @@ class EventAnnouncement(Base):
         DateTime(timezone=True)
     )
 
+    read_at: Mapped[DateTime | None] = mapped_column(
+        DateTime(timezone=True)
+    )
+
     __table_args__ = (
         Index("ix_event_announcements_event_id", "event_id"),
         Index(
