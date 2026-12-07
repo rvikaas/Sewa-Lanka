@@ -10,6 +10,7 @@ from models.event_service import EventService
 from models.mobile_event import MobileEvent
 from models.service import Service
 from citizen.feedback_service import CitizenFeedbackService
+from models.service_availability import ServiceAvailability
 from services.availability_scheduler import (
     find_common_availability,
     get_service_availability_ranges,
@@ -47,6 +48,14 @@ class ServiceService:
     ):
         service = await ServiceService._get_service(db, user_id)
         return await ServiceRepository.get_events(db, service.service_id)
+
+    @staticmethod
+    async def get_requests(
+        db: AsyncSession,
+        user_id: UUID
+    ):
+        service = await ServiceService._get_service(db, user_id)
+        return await ServiceRepository.get_requests(db, service.service_id)
 
     @staticmethod
     async def get_event(

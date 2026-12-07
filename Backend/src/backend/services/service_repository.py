@@ -77,6 +77,19 @@ class ServiceRepository:
         return result.scalar_one_or_none()
 
     @staticmethod
+    async def get_requests(
+        db: AsyncSession,
+        service_id: UUID
+    ):
+        result = await db.execute(
+            select(CitizenRequest)
+            .where(CitizenRequest.assigned_service_id == service_id)
+            .order_by(CitizenRequest.submitted_at.desc())
+        )
+
+        return result.scalars().all()
+
+    @staticmethod
     async def get_event_assignment(
         db: AsyncSession,
         service_id: UUID,

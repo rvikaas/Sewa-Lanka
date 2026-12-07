@@ -13,7 +13,7 @@ from services.serviceSchema import (
     ServiceProfileUpdate,
 )
 from services.service_service import ServiceService
-from shared.schemas.schema import MobileEventRead
+from shared.schemas.schema import CitizenRequestRead, MobileEventRead
 from citizen.citizenSchema import CitizenFeedbackRead
 from shared.user.dependencies import require_roles
 from shared.user.enum import UserRole
@@ -33,6 +33,16 @@ async def get_events(
     user: User = Depends(require_roles(UserRole.SERVICE_OFFICER))
 ):
     return await ServiceService.get_events(db, user.id)
+
+@service_router.get(
+    "/requests",
+    response_model=list[CitizenRequestRead]
+)
+async def get_requests(
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_roles(UserRole.SERVICE_OFFICER))
+):
+    return await ServiceService.get_requests(db, user.id)
 
 
 @service_router.get(
