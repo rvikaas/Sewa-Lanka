@@ -26,7 +26,6 @@ export default function CitizenChat({ citizen }) {
   const sending = Boolean(pendingActions.citizenRequest);
 
   const msgsRef = useRef(null);
-  const fileInputRef = useRef(null);
   const mrRef = useRef(null);
   const recRef = useRef(null);
   const chunksRef = useRef([]);
@@ -67,17 +66,6 @@ export default function CitizenChat({ citizen }) {
       msgsRef.current.scrollTop = msgsRef.current.scrollHeight;
     }
   }, [allMessages.length]);
-
-  const handleAddFiles = (e) => {
-    const picked = [...e.target.files].map((f) => ({
-      name: f.name,
-      type: f.type || 'application/octet-stream',
-      url: URL.createObjectURL(f),
-      file: f,
-    }));
-    setPend((prev) => [...prev, ...picked]);
-    e.target.value = '';
-  };
 
   const handleSend = async () => {
     if (sending) return;
@@ -180,7 +168,7 @@ export default function CitizenChat({ citizen }) {
     <>
       <PageHeader
         title="How can we help you today?"
-        subtitle="Type what you need, attach a photo, video or document, or speak. We send it to the right department."
+        subtitle="Type what you need or record a voice note. We send it to the right department."
       />
 
       <div className="panel">
@@ -202,19 +190,11 @@ export default function CitizenChat({ citizen }) {
           {allMessages.map((msg, idx) => (
             <div key={idx} className={`b ${msg.f}`}>
               {renderChatText(msg, lang)}
-              {(msg.files || []).map((f, fIdx) =>
-                f.type.startsWith('image/') ? (
-                  <img key={fIdx} src={f.url} alt={f.name} />
-                ) : f.type.startsWith('video/') ? (
-                  <video key={fIdx} src={f.url} controls />
-                ) : f.type.startsWith('audio/') ? (
+              {(msg.files || [])
+                .filter((f) => f.type.startsWith('audio/'))
+                .map((f, fIdx) => (
                   <audio key={fIdx} src={f.url} controls />
-                ) : (
-                  <div key={fIdx} className="chip g">
-                    {f.name}
-                  </div>
-                )
-              )}
+                ))}
             </div>
           ))}
           {sending && (
@@ -242,24 +222,6 @@ export default function CitizenChat({ citizen }) {
         </div>
 
         <div className="comp">
-          <button
-            type="button"
-            className="ib"
-            onClick={() => fileInputRef.current?.click()}
-            aria-label={t('Attach photo, video or document')}
-            disabled={sending}
-          >
-            {'\ud83d\udcce'}
-          </button>
-          <input
-            ref={fileInputRef}
-            type="file"
-            id="fin"
-            hidden
-            multiple
-            accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.txt"
-            onChange={handleAddFiles}
-          />
           <button
             type="button"
             className={`ib ${recording ? 'rec' : ''}`}

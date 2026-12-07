@@ -432,7 +432,32 @@ export function AppProvider({ children }) {
         if (!token) throw new Error('No access token returned');
         setAccessToken(token);
 
-        const user = await usersApi.getMe(token);
+        let user;
+        try {
+          user = await usersApi.getMe(token);
+        } catch (err) {
+          const metadata = authRes.user?.user_metadata;
+          if (
+            err.status !== 404 ||
+            !metadata?.full_name ||
+            !metadata?.phone ||
+            !metadata?.location ||
+            !metadata?.district
+          ) {
+            throw err;
+          }
+          user = await usersApi.registerCitizen(
+            {
+              full_name: metadata.full_name,
+              phone: metadata.phone,
+              location: metadata.location,
+              district: metadata.district,
+              preferred_language: metadata.preferred_language || 'en',
+              is_active: true,
+            },
+            token
+          );
+        }
         const role =
           user.role === 'admin' ? 'admin' : user.role === 'service' ? 'dept' : 'user';
         const nextSess = { role, id: user.id, api: true, user };
@@ -468,21 +493,25 @@ export function AppProvider({ children }) {
       if (password !== confirmPassword) return { error: t('Passwords do not match.') };
 
       try {
-        const signUpRes = await supabaseSignUp({ email: em, password });
+        const profile = {
+          full_name: n,
+          phone: ph,
+          location: cv,
+          district,
+          preferred_language: preferredLanguage,
+        };
+        const signUpRes = await supabaseSignUp({ email: em, password, data: profile });
         const token = signUpRes.access_token || signUpRes.session?.access_token;
         if (!token) {
           return {
-            error: t('Account created. Please verify your email, then sign in.'),
+            error: '',
+            message: t('Account created. Check your email to confirm your address, then sign in.'),
           };
         }
         setAccessToken(token);
         const user = await usersApi.registerCitizen(
           {
-            full_name: n,
-            phone: ph,
-            location: cv,
-            district,
-            preferred_language: preferredLanguage,
+            ...profile,
             is_active: true,
           },
           token

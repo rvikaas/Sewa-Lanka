@@ -14,6 +14,7 @@ export default function SignUpForm() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(false);
 
   const supabaseEnabled = isSupabaseConfigured();
@@ -21,6 +22,7 @@ export default function SignUpForm() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    setSuccess('');
     if (supabaseEnabled && email.trim()) {
       setLoading(true);
       const res = await registerCitizenWithBackend({
@@ -35,6 +37,7 @@ export default function SignUpForm() {
       });
       setLoading(false);
       if (res.error) setError(res.error);
+      else if (res.message) setSuccess(res.message);
       return;
     }
 
@@ -140,6 +143,7 @@ export default function SignUpForm() {
       <div className="err" id="err" role="alert">
         {error}
       </div>
+      {success && <div role="status">{success}</div>}
       <button type="submit" className="btn s" style={{ width: '100%', marginTop: '6px' }} disabled={loading}>
         {loading ? <Spinner inline label={t('Creating account...')} /> : t('Create account')}
       </button>

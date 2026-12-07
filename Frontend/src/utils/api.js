@@ -88,11 +88,11 @@ export async function supabaseSignInWithPassword({ email, phone, password }) {
   return data;
 }
 
-export async function supabaseSignUp({ email, phone, password }) {
+export async function supabaseSignUp({ email, phone, password, data }) {
   if (!isSupabaseConfigured()) {
     throw new Error('Supabase Auth is not configured (VITE_SUPABASE_ANON_KEY missing).');
   }
-  const body = email ? { email, password } : { phone, password };
+  const body = email ? { email, password, data } : { phone, password, data };
   const res = await fetch(`${SUPABASE_URL}/auth/v1/signup`, {
     method: 'POST',
     headers: {
