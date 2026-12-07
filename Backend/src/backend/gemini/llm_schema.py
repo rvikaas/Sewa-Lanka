@@ -23,3 +23,13 @@ class EventAnnouncementContent(BaseModel):
         min_length=1,
         description="A concise, factual citizen announcement in the requested language"
     )
+
+
+class ServiceRequestSummaryContent(BaseModel):
+    overview: str = Field(
+        min_length=1,
+        description="A concise overview of the requests received by one service"
+    )
+    top_request_topics: list[str] = Field(
+        description="Recurring request topics ordered from most to least common"
+    )

@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -45,7 +45,7 @@ class ServiceRepository:
         service_id: UUID
     ):
         result = await db.execute(
-            select(MobileEvent)
+            select(MobileEvent, EventService.confirmation_status)
             .join(
                 EventService,
                 EventService.event_id == MobileEvent.event_id
@@ -54,7 +54,7 @@ class ServiceRepository:
             .order_by(MobileEvent.created_at.desc())
         )
 
-        return result.scalars().all()
+        return result.all()
 
     @staticmethod
     async def get_event(
@@ -63,7 +63,7 @@ class ServiceRepository:
         event_id: UUID
     ):
         result = await db.execute(
-            select(MobileEvent)
+            select(MobileEvent, EventService.confirmation_status)
             .join(
                 EventService,
                 EventService.event_id == MobileEvent.event_id
@@ -74,7 +74,7 @@ class ServiceRepository:
             )
         )
 
-        return result.scalar_one_or_none()
+        return result.one_or_none()
 
     @staticmethod
     async def get_requests(
@@ -141,7 +141,6 @@ class ServiceRepository:
             .where(CitizenRequest.event_id == event_id)
             .distinct()
         )
-
         return result.all()
 
     @staticmethod
@@ -233,5 +232,37 @@ class ServiceRepository:
             return availability
 
         except Exception:
+            await db.rollback()
+            raise
+
+    @staticmethod
+    async def replace_availability_calendar(
+        db: AsyncSession,
+        service_id: UUID,
+        availability: list[ServiceAvailability]
+    ):
+        first = min(record.start_datetime for record in availability)
+        month_start = first.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        if month_start.month == 12:
+            next_month = month_start.replace(year=month_start.year + 1, month=1)
+        else:
+            next_month = month_start.replace(month=month_start.month + 1)
+
+        try:
+            await db.execute(
+                delete(ServiceAvailability).where(
+                    ServiceAvailability.service_id == service_id,
+                    ServiceAvailability.start_datetime >= month_start,
+                    ServiceAvailability.start_datetime < next_month,
+                )
+            )
+            db.add_all(availability)
+            await db.commit()
+
+            for record in availability:
+                await db.refresh(record)
+
+            return availability
+        except SQLAlchemyError:
             await db.rollback()
             raise

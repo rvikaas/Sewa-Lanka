@@ -9,14 +9,16 @@ from database.database import AsyncSessionLocal
 from models.event_service import EventService
 from models.mobile_event import MobileEvent
 from services.availability_scheduler import (
+    MINIMUM_SCHEDULE_DELAY_DAYS,
     find_common_availability,
     get_service_availability_ranges,
 )
+from services.service_service import ServiceService
+from services.service_repository import ServiceRepository
 
 logger = logging.getLogger(__name__)
 SCHEDULER_INTERVAL_SECONDS = 300
 SCHEDULER_BATCH_SIZE = 50
-SUBMISSION_WINDOW_DAYS = 14
 
 
 async def schedule_due_events(
@@ -24,15 +26,13 @@ async def schedule_due_events(
     now: datetime | None = None
 ) -> int:
     now = now or datetime.now(timezone.utc)
-    earliest_schedule_time = now - timedelta(
-        days=SUBMISSION_WINDOW_DAYS
-    )
     result = await db.execute(
         select(MobileEvent)
         .where(
             MobileEvent.status == "draft",
             MobileEvent.start_datetime.is_(None),
-            MobileEvent.submission_deadline <= earliest_schedule_time
+            MobileEvent.submission_deadline
+            <= now - timedelta(days=MINIMUM_SCHEDULE_DELAY_DAYS)
         )
         .order_by(MobileEvent.submission_deadline)
         .limit(SCHEDULER_BATCH_SIZE)
@@ -56,12 +56,13 @@ async def schedule_due_events(
         ranges_by_service = await get_service_availability_ranges(
             db, service_ids
         )
+        minimum_start = event.submission_deadline + timedelta(
+            days=MINIMUM_SCHEDULE_DELAY_DAYS
+        )
         not_before = max(
-            event.submission_deadline + timedelta(
-                days=SUBMISSION_WINDOW_DAYS
-            ),
+            minimum_start,
             event.availability_search_after
-            or event.submission_deadline
+            or minimum_start
         )
         slot = find_common_availability(ranges_by_service, not_before)
 
@@ -71,9 +72,18 @@ async def schedule_due_events(
         event.start_datetime, event.end_datetime = slot
         event.availability_search_after = None
         for assignment in assignments:
-            assignment.confirmation_status = "pending"
-            assignment.invited_at = now
-            assignment.responded_at = None
+            if assignment.confirmation_status == "awaiting_schedule":
+                assignment.confirmation_status = "pending"
+                assignment.invited_at = now
+                assignment.responded_at = None
+
+        announcements = await ServiceService._prepare_publication(
+            db, event, assignments, now
+        )
+        if announcements is not None:
+            await ServiceRepository.commit_event_workflow(
+                db, event, assignments, announcements
+            )
 
         scheduled_count += 1
 

@@ -1,14 +1,17 @@
 import os
 import json
 
+from dotenv import load_dotenv
 from google import genai
 from google.genai import types
 
 from gemini.llm_schema import (
     EventAnnouncementContent,
     RequestClassification,
+    ServiceRequestSummaryContent,
 )
 
+load_dotenv()
 
 client = genai.Client(
     api_key=os.getenv("GEMINI_API_KEY")
@@ -150,3 +153,36 @@ Return only the structured response. Do not include Markdown or text outside it.
         raise ValueError("Gemini returned an invalid announcement")
 
     return EventAnnouncementContent.model_validate(response.parsed)
+
+
+async def summarize_service_requests(
+    service_name: str,
+    requests: list[dict[str, str]]
+) -> ServiceRequestSummaryContent:
+    prompt = f"""
+Summarize the citizen requests received by the government service
+"{service_name}". Use every request in the supplied list. Describe the overall
+demand and list recurring request topics from most common to least common.
+Do not invent counts, services, locations, or facts. Do not include personal
+information. Write the overview and topics in English.
+
+REQUESTS:
+{json.dumps(requests, ensure_ascii=False)}
+
+Return only the structured response.
+"""
+
+    response = await client.aio.models.generate_content(
+        model=os.getenv("GEMINI_MODEL", "gemini-4-hydrogen"),
+        contents=[prompt],
+        config=types.GenerateContentConfig(
+            response_mime_type="application/json",
+            response_schema=ServiceRequestSummaryContent,
+            temperature=0
+        )
+    )
+
+    if response.parsed is None:
+        raise ValueError("Gemini returned an invalid request summary")
+
+    return ServiceRequestSummaryContent.model_validate(response.parsed)

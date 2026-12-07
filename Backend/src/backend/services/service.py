@@ -7,14 +7,16 @@ from database.database import get_db
 from models.user import User
 from services.serviceSchema import (
     ServiceAvailabilityBatchCreate,
+    ServiceAvailabilityCalendarReplace,
     ServiceAnnouncementRead,
     ServiceAvailabilityRead,
+    ServiceEventRead,
     ServiceProfileRead,
     ServiceProfileUpdate,
+    ServiceRequestSummaryRead,
 )
 from services.service_service import ServiceService
-from shared.schemas.schema import CitizenRequestRead, MobileEventRead
-from citizen.citizenSchema import CitizenFeedbackRead
+from shared.schemas.schema import CitizenRequestRead
 from shared.user.dependencies import require_roles
 from shared.user.enum import UserRole
 
@@ -26,13 +28,14 @@ service_router = APIRouter(
 
 @service_router.get(
     "/events",
-    response_model=list[MobileEventRead]
+    response_model=list[ServiceEventRead]
 )
 async def get_events(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_roles(UserRole.SERVICE_OFFICER))
 ):
     return await ServiceService.get_events(db, user.id)
+
 
 @service_router.get(
     "/requests",
@@ -45,9 +48,20 @@ async def get_requests(
     return await ServiceService.get_requests(db, user.id)
 
 
+@service_router.post(
+    "/requests/summary",
+    response_model=ServiceRequestSummaryRead
+)
+async def summarize_requests(
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_roles(UserRole.SERVICE_OFFICER))
+):
+    return await ServiceService.summarize_requests(db, user.id)
+
+
 @service_router.get(
     "/events/{event_id}",
-    response_model=MobileEventRead
+    response_model=ServiceEventRead
 )
 async def get_event(
     event_id: UUID,
@@ -129,17 +143,6 @@ async def get_availability(
     return await ServiceService.get_availability(db, user.id)
 
 
-@service_router.get(
-    "/feedback",
-    response_model=list[CitizenFeedbackRead]
-)
-async def get_feedback(
-    db: AsyncSession = Depends(get_db),
-    user: User = Depends(require_roles(UserRole.SERVICE_OFFICER))
-):
-    return await ServiceService.get_feedback(db, user.id)
-
-
 @service_router.post(
     "/availability",
     response_model=list[ServiceAvailabilityRead],
@@ -151,3 +154,15 @@ async def set_availability(
     user: User = Depends(require_roles(UserRole.SERVICE_OFFICER))
 ):
     return await ServiceService.set_availability(db, user.id, data)
+
+
+@service_router.put(
+    "/availability",
+    response_model=list[ServiceAvailabilityRead]
+)
+async def replace_availability_calendar(
+    data: ServiceAvailabilityCalendarReplace,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_roles(UserRole.SERVICE_OFFICER))
+):
+    return await ServiceService.replace_availability_calendar(db, user.id, data)

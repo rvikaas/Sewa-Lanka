@@ -167,7 +167,7 @@ class CitizenRequestRepository:
             required_staff_count=4,
             sinhala_officer_required=sinhala_required,
             tamil_officer_required=tamil_required,
-            confirmation_status="awaiting_schedule"
+            confirmation_status="pending"
         )
 
         statement = event_service.on_conflict_do_update(

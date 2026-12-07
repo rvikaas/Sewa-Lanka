@@ -6,6 +6,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.service_availability import ServiceAvailability
 
+MINIMUM_SCHEDULE_DELAY_DAYS = 14
+
 
 async def get_service_availability_ranges(
     db: AsyncSession,

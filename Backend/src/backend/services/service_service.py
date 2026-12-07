@@ -1,25 +1,36 @@
+import logging
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
 from fastapi import HTTPException, status
+from google.genai.errors import APIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from gemini.gemini import generate_event_announcement
+from gemini.gemini import (
+    generate_event_announcement,
+    summarize_service_requests,
+)
 from models.event_announcement import EventAnnouncement
 from models.event_service import EventService
 from models.mobile_event import MobileEvent
 from models.service import Service
-from citizen.feedback_service import CitizenFeedbackService
 from models.service_availability import ServiceAvailability
 from services.availability_scheduler import (
+    MINIMUM_SCHEDULE_DELAY_DAYS,
     find_common_availability,
     get_service_availability_ranges,
 )
 from services.serviceSchema import (
     ServiceAvailabilityBatchCreate,
+    ServiceAvailabilityCalendarReplace,
+    ServiceEventRead,
     ServiceProfileUpdate,
+    ServiceRequestSummaryRead,
 )
 from services.service_repository import ServiceRepository
+from shared.schemas.schema import MobileEventRead
+
+logger = logging.getLogger(__name__)
 
 
 class ServiceService:
@@ -47,7 +58,11 @@ class ServiceService:
         user_id: UUID
     ):
         service = await ServiceService._get_service(db, user_id)
-        return await ServiceRepository.get_events(db, service.service_id)
+        rows = await ServiceRepository.get_events(db, service.service_id)
+        return [
+            ServiceService._service_event_read(event, confirmation_status)
+            for event, confirmation_status in rows
+        ]
 
     @staticmethod
     async def get_requests(
@@ -56,6 +71,110 @@ class ServiceService:
     ):
         service = await ServiceService._get_service(db, user_id)
         return await ServiceRepository.get_requests(db, service.service_id)
+
+    @staticmethod
+    def _service_event_read(
+        event: MobileEvent,
+        confirmation_status: str
+    ) -> ServiceEventRead:
+        event_data = MobileEventRead.model_validate(event).model_dump()
+        return ServiceEventRead(
+            **event_data,
+            service_confirmation_status=confirmation_status,
+            availability_search_after=event.availability_search_after
+        )
+
+    @staticmethod
+    async def summarize_requests(
+        db: AsyncSession,
+        user_id: UUID
+    ) -> ServiceRequestSummaryRead:
+        service = await ServiceService._get_service(db, user_id)
+        requests = await ServiceRepository.get_requests(db, service.service_id)
+        language_counts = {
+            "English": 0,
+            "Sinhala": 0,
+            "Tamil": 0,
+            "Other": 0,
+        }
+        language_names = {
+            "en": "English",
+            "english": "English",
+            "si": "Sinhala",
+            "sinhala": "Sinhala",
+            "ta": "Tamil",
+            "tamil": "Tamil",
+        }
+        for request in requests:
+            language = (
+                request.input_language.strip()
+                .lower()
+                .replace("_", "-")
+                .split("-", 1)[0]
+            )
+            language_counts[language_names.get(language, "Other")] += 1
+
+        if not requests:
+            return ServiceRequestSummaryRead(
+                total_requests=0,
+                language_counts=language_counts,
+                overview="No citizen requests have been received yet.",
+                top_request_topics=[]
+            )
+
+        try:
+            summary = await summarize_service_requests(
+                service.service_name,
+                [
+                    {
+                        "language": request.input_language,
+                        "request": request.request_text,
+                    }
+                    for request in requests
+                ]
+            )
+        except Exception as exc:
+            logger.exception(
+                "Gemini request summary failed for service %s",
+                service.service_id
+            )
+            if isinstance(exc, APIError):
+                if exc.code in {401, 403}:
+                    detail = (
+                        "Gemini authentication failed. Verify GEMINI_API_KEY "
+                        "and inspect the backend logs."
+                    )
+                elif exc.code == 429:
+                    detail = (
+                        "Gemini quota or rate limit exceeded. Inspect the "
+                        "backend logs."
+                    )
+                elif exc.code == 404:
+                    detail = (
+                        "Gemini model was not found. Verify GEMINI_MODEL and "
+                        "inspect the backend logs."
+                    )
+                else:
+                    detail = (
+                        f"Gemini rejected the summary request "
+                        f"(provider status {exc.code}). Inspect the backend logs."
+                    )
+            else:
+                detail = (
+                    "Gemini could not complete the summary request. "
+                    "Inspect the backend logs."
+                )
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail=detail
+            ) from exc
+
+        return ServiceRequestSummaryRead(
+            total_requests=len(requests),
+            language_counts=language_counts,
+            overview=summary.overview,
+            top_request_topics=summary.top_request_topics
+        )
 
     @staticmethod
     async def get_event(
@@ -74,7 +193,10 @@ class ServiceService:
                 detail="Assigned event not found"
             )
 
-        return event
+        mobile_event, confirmation_status = event
+        return ServiceService._service_event_read(
+            mobile_event, confirmation_status
+        )
 
     @staticmethod
     async def update_profile(
@@ -86,11 +208,6 @@ class ServiceService:
         return await ServiceRepository.update_service(
             db, service, data.model_dump(exclude_unset=True)
         )
-
-    @staticmethod
-    async def get_feedback(db: AsyncSession, user_id: UUID):
-        service = await ServiceService._get_service(db, user_id)
-        return await CitizenFeedbackService.get_by_service(db, service.service_id)
 
     @staticmethod
     async def respond_to_event(
@@ -120,13 +237,16 @@ class ServiceService:
                 detail="Assigned event not found"
             )
 
-        if event.status != "draft" or event.start_datetime is None:
+        if event.status != "draft":
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail="Event has no scheduled date to respond to"
+                detail="Event is no longer accepting service responses"
             )
 
-        if assignment.confirmation_status != "pending":
+        if assignment.confirmation_status not in {
+            "pending",
+            "awaiting_schedule",
+        }:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="Event assignment has already been answered"
@@ -145,66 +265,80 @@ class ServiceService:
             )
             return None
 
-        if assignments and all(
-            item.confirmation_status == "accepted"
-            for item in assignments
-        ):
-            citizens = await ServiceRepository.get_event_citizens(
-                db, event_id
-            )
-            announcements = []
-            language_content: dict[str, str] = {}
-
-            try:
-                for citizen_id, preferred_language in citizens:
-                    language_code, language_name = (
-                        ServiceService._announcement_language(
-                            preferred_language
-                        )
-                    )
-                    if language_code not in language_content:
-                        content = await generate_event_announcement(
-                            event_details={
-                                "event_name": event.event_name,
-                                "target_location": event.target_location,
-                                "venue": event.venue,
-                                "submission_deadline": event.submission_deadline,
-                                "start_datetime": event.start_datetime,
-                                "end_datetime": event.end_datetime
-                            },
-                            language=language_name
-                        )
-                        language_content[language_code] = content.content
-
-                    announcements.append(
-                        EventAnnouncement(
-                            event_id=event_id,
-                            citizen_id=citizen_id,
-                            announcement_type="event",
-                            language=language_code,
-                            content=language_content[language_code],
-                            status="published",
-                            published_at=now
-                        )
-                    )
-
-            except Exception as exc:
-                await db.rollback()
-                raise HTTPException(
-                    status_code=status.HTTP_502_BAD_GATEWAY,
-                    detail="Unable to generate citizen event announcements"
-                ) from exc
-
-            event.status = "published"
-            await ServiceRepository.commit_event_workflow(
-                db, event, assignments, announcements
-            )
-            return None
+        announcements = await ServiceService._prepare_publication(
+            db, event, assignments, now
+        )
 
         await ServiceRepository.commit_event_workflow(
-            db, event, assignments
+            db, event, assignments, announcements
         )
         return None
+
+    @staticmethod
+    async def _prepare_publication(
+        db: AsyncSession,
+        event: MobileEvent,
+        assignments: list[EventService],
+        now: datetime
+    ) -> list[EventAnnouncement] | None:
+        if (
+            event.status != "draft"
+            or event.start_datetime is None
+            or not assignments
+            or not all(
+                item.confirmation_status == "accepted"
+                for item in assignments
+            )
+        ):
+            return None
+
+        citizens = await ServiceRepository.get_event_citizens(
+            db, event.event_id
+        )
+        announcements = []
+        language_content: dict[str, str] = {}
+
+        try:
+            for citizen_id, preferred_language in citizens:
+                language_code, language_name = (
+                    ServiceService._announcement_language(
+                        preferred_language
+                    )
+                )
+                if language_code not in language_content:
+                    content = await generate_event_announcement(
+                        event_details={
+                            "event_name": event.event_name,
+                            "target_location": event.target_location,
+                            "venue": event.venue,
+                            "submission_deadline": event.submission_deadline,
+                            "start_datetime": event.start_datetime,
+                            "end_datetime": event.end_datetime
+                        },
+                        language=language_name
+                    )
+                    language_content[language_code] = content.content
+
+                announcements.append(
+                    EventAnnouncement(
+                        event_id=event.event_id,
+                        citizen_id=citizen_id,
+                        announcement_type="event",
+                        language=language_code,
+                        content=language_content[language_code],
+                        status="published",
+                        published_at=now
+                    )
+                )
+        except Exception as exc:
+            await db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail="Unable to generate citizen event announcements"
+            ) from exc
+
+        event.status = "published"
+        return announcements
 
     @staticmethod
     def _announcement_language(
@@ -224,10 +358,7 @@ class ServiceService:
             "tamil": ("ta", "Tamil")
         }
 
-        return supported_languages.get(
-            normalized,
-            ("en", "English")
-        )
+        return supported_languages.get(normalized, ("en", "English"))
 
     @staticmethod
     async def _reschedule_rejected_event(
@@ -236,18 +367,36 @@ class ServiceService:
         assignments: list[EventService],
         now: datetime
     ):
+        minimum_start = event.submission_deadline + timedelta(
+            days=MINIMUM_SCHEDULE_DELAY_DAYS
+        )
         rejected_start = event.start_datetime
+        if rejected_start is None:
+            event.availability_search_after = max(
+                event.availability_search_after or minimum_start,
+                minimum_start,
+            )
+            for item in assignments:
+                item.confirmation_status = "awaiting_schedule"
+                item.invited_at = None
+                item.responded_at = None
+            await ServiceRepository.commit_event_workflow(
+                db, event, assignments
+            )
+            return
+
         next_day = rejected_start.replace(
             hour=0,
             minute=0,
             second=0,
             microsecond=0
         ) + timedelta(days=1)
+        not_before = max(next_day, minimum_start)
         service_ids = [item.service_id for item in assignments]
         ranges_by_service = await get_service_availability_ranges(
             db, service_ids
         )
-        slot = find_common_availability(ranges_by_service, next_day)
+        slot = find_common_availability(ranges_by_service, not_before)
 
         if slot is None:
             event.start_datetime = None
@@ -320,13 +469,33 @@ class ServiceService:
                 service_id=service.service_id,
                 start_datetime=slot.start_datetime,
                 end_datetime=slot.end_datetime,
-                availability_status="available"
+                availability_status=slot.availability_status
             )
             for slot in data.availability
         ]
 
         return await ServiceRepository.create_availability(
             db, availability
+        )
+
+    @staticmethod
+    async def replace_availability_calendar(
+        db: AsyncSession,
+        user_id: UUID,
+        data: ServiceAvailabilityCalendarReplace
+    ):
+        service = await ServiceService._get_service(db, user_id)
+        availability = [
+            ServiceAvailability(
+                service_id=service.service_id,
+                start_datetime=slot.start_datetime,
+                end_datetime=slot.end_datetime,
+                availability_status=slot.availability_status
+            )
+            for slot in data.availability
+        ]
+        return await ServiceRepository.replace_availability_calendar(
+            db, service.service_id, availability
         )
 
     @staticmethod
