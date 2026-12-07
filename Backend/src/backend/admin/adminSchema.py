@@ -73,28 +73,6 @@ class CitizenRequestAssignment(BaseSchema):
     assigned_service_id: UUID
 
 
-# -------------------------
-# Announcements
-# -------------------------
-
-class AnnouncementCreate(BaseSchema):
-    event_id: UUID
-    announcement_type: str = Field(min_length=2, max_length=100)
-    language: str = Field(min_length=2, max_length=50)
-    content: str = Field(min_length=1, max_length=5000)
-
-
-class AdminAnnouncementRead(BaseSchema):
-    announcement_id: UUID
-    event_id: UUID
-    announcement_type: str
-    language: str
-    content: str
-    status: str
-    created_at: datetime
-    published_at: datetime | None = None
-
-
 class AdminAvailabilityRead(BaseSchema):
     availability_id: UUID
     service_id: UUID
@@ -110,14 +88,3 @@ class AdminServiceSummaryRead(BaseSchema):
     is_active: bool
     event_ids: list[UUID]
 
-
-class AnnouncementUpdate(BaseSchema):
-    title: str | None = Field(default=None, min_length=3, max_length=200)
-    content: str | None = Field(default=None, min_length=10, max_length=5000)
-    event_id: UUID | None = None
-
-    @model_validator(mode="after")
-    def check_update_fields(self):
-        if not self.model_fields_set:
-            raise ValueError("At least one field must be provided")
-        return self

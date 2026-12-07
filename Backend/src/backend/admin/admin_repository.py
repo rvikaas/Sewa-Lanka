@@ -1,11 +1,9 @@
-from datetime import datetime, timezone
 from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.citizen_request import CitizenRequest
-from models.event_announcement import EventAnnouncement
 from models.event_service import EventService
 from models.mobile_event import MobileEvent
 from models.service import Service
@@ -109,64 +107,3 @@ class AdminRepository:
         )
 
         return result.all()
-
-    @staticmethod
-    async def create_announcement(
-        db: AsyncSession,
-        announcement: EventAnnouncement
-    ):
-        try:
-            db.add(announcement)
-            await db.commit()
-            await db.refresh(announcement)
-
-            return announcement
-
-        except Exception:
-            await db.rollback()
-            raise
-
-    @staticmethod
-    async def get_announcement(
-        db: AsyncSession,
-        announcement_id: UUID,
-        event_id: UUID
-    ):
-        result = await db.execute(
-            select(EventAnnouncement).where(
-                EventAnnouncement.announcement_id == announcement_id,
-                EventAnnouncement.event_id == event_id
-            )
-        )
-
-        return result.scalar_one_or_none()
-
-    @staticmethod
-    async def event_has_assigned_services(
-        db: AsyncSession,
-        event_id: UUID
-    ):
-        result = await db.execute(
-            select(EventService.service_id)
-            .where(EventService.event_id == event_id)
-            .limit(1)
-        )
-
-        return result.scalar_one_or_none() is not None
-
-    @staticmethod
-    async def publish_announcement(
-        db: AsyncSession,
-        announcement: EventAnnouncement
-    ):
-        try:
-            announcement.status = "published"
-            announcement.published_at = datetime.now(timezone.utc)
-            await db.commit()
-            await db.refresh(announcement)
-
-            return announcement
-
-        except Exception:
-            await db.rollback()
-            raise

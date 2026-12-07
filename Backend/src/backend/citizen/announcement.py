@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -24,4 +26,18 @@ async def get_citizen_announcements(
 ):
     return await CitizenRequestService.get_announcements(
         db, user.id
+    )
+
+
+@citizen_announcement_router.patch(
+    "/{announcement_id}/read",
+    response_model=CitizenAnnouncementRead
+)
+async def mark_citizen_announcement_read(
+    announcement_id: UUID,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_roles(UserRole.CITIZEN))
+):
+    return await CitizenRequestService.mark_announcement_read(
+        db, user.id, announcement_id
     )

@@ -3,12 +3,11 @@ from uuid import UUID
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from admin.adminSchema import AnnouncementCreate, MobileEventCreate
+from admin.adminSchema import MobileEventCreate
 from admin.admin_repository import AdminRepository
 from admin.event_repository import EventRepository
 from citizen.feedback_service import CitizenFeedbackService
 from models.citizen_request import CitizenRequest
-from models.event_announcement import EventAnnouncement
 from models.mobile_event import MobileEvent
 
 
@@ -111,68 +110,3 @@ class AdminService:
             }
             for availability, service_name in rows
         ]
-
-    @staticmethod
-    async def create_announcement(
-        db: AsyncSession,
-        data: AnnouncementCreate
-    ):
-        event = await AdminRepository.get_event(db, data.event_id)
-
-        if not event:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Event not found"
-            )
-
-        announcement = EventAnnouncement(
-            event_id=data.event_id,
-            announcement_type=data.announcement_type,
-            language=data.language,
-            content=data.content,
-            status="draft"
-        )
-
-        return await AdminRepository.create_announcement(db, announcement)
-
-    @staticmethod
-    async def send_announcement(
-        db: AsyncSession,
-        event_id: UUID,
-        announcement_id: UUID
-    ):
-        event = await AdminRepository.get_event(db, event_id)
-
-        if not event:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Event not found"
-            )
-
-        announcement = await AdminRepository.get_announcement(
-            db, announcement_id, event_id
-        )
-
-        if not announcement:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Announcement not found for this event"
-            )
-
-        if announcement.status != "draft":
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="Only draft announcements can be sent"
-            )
-
-        has_assigned_services = (
-            await AdminRepository.event_has_assigned_services(db, event_id)
-        )
-
-        if not has_assigned_services:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="Event has no assigned services"
-            )
-
-        return await AdminRepository.publish_announcement(db, announcement)

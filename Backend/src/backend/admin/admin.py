@@ -5,9 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from admin.adminSchema import (
     AdminServiceSummaryRead,
-    AdminAnnouncementRead,
     AdminAvailabilityRead,
-    AnnouncementCreate,
     MobileEventCreate,
 )
 from admin.admin_service import AdminService
@@ -131,30 +129,3 @@ async def get_event_service_availability(
 ):
     return await AdminService.get_event_availability(db, event_id)
 
-
-@admin_router.post(
-    "/announcements",
-    response_model=AdminAnnouncementRead,
-    status_code=status.HTTP_201_CREATED
-)
-async def create_announcement(
-    data: AnnouncementCreate,
-    db: AsyncSession = Depends(get_db),
-    user: User = Depends(require_roles(UserRole.ADMIN))
-):
-    return await AdminService.create_announcement(db, data)
-
-
-@admin_router.post(
-    "/events/{event_id}/announcements/{announcement_id}/send",
-    response_model=AdminAnnouncementRead
-)
-async def send_announcement(
-    event_id: UUID,
-    announcement_id: UUID,
-    db: AsyncSession = Depends(get_db),
-    user: User = Depends(require_roles(UserRole.ADMIN))
-):
-    return await AdminService.send_announcement(
-        db, event_id, announcement_id
-    )
