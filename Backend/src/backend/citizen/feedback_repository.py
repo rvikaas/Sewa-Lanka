@@ -5,7 +5,6 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.citizen_feedback import CitizenFeedback
-from models.event_service import EventService
 from models.mobile_event import MobileEvent
 
 
@@ -49,18 +48,5 @@ class CitizenFeedbackRepository:
             select(CitizenFeedback).order_by(
                 CitizenFeedback.submitted_at.desc()
             )
-        )
-        return result.scalars().all()
-
-    @staticmethod
-    async def get_by_service(db: AsyncSession, service_id: UUID):
-        result = await db.execute(
-            select(CitizenFeedback)
-            .join(
-                EventService,
-                EventService.event_id == CitizenFeedback.event_id
-            )
-            .where(EventService.service_id == service_id)
-            .order_by(CitizenFeedback.submitted_at.desc())
         )
         return result.scalars().all()

@@ -54,11 +54,6 @@ class CitizenFeedbackService:
         return [CitizenFeedbackService._as_read_record(item) for item in records]
 
     @staticmethod
-    async def get_by_service(db: AsyncSession, service_id: UUID):
-        records = await CitizenFeedbackRepository.get_by_service(db, service_id)
-        return [CitizenFeedbackService._as_read_record(item) for item in records]
-
-    @staticmethod
     def _as_read_record(feedback: CitizenFeedback):
         return {
             "feedback_id": feedback.feedback_id,
