@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from admin.adminSchema import (
+    AdminServiceSummaryRead,
     AdminAnnouncementRead,
     AdminAvailabilityRead,
     AnnouncementCreate,
@@ -49,6 +50,17 @@ async def get_events(
     user: User = Depends(require_roles(UserRole.ADMIN))
 ):
     return await AdminService.get_events(db)
+
+
+@admin_router.get(
+    "/services",
+    response_model=list[AdminServiceSummaryRead]
+)
+async def get_service_summaries(
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_roles(UserRole.ADMIN))
+):
+    return await AdminService.get_service_summaries(db)
 
 
 @admin_router.get(

@@ -33,6 +33,10 @@ class AdminService:
         return await AdminRepository.get_events(db)
 
     @staticmethod
+    async def get_service_summaries(db: AsyncSession):
+        return await AdminRepository.get_service_summaries(db)
+
+    @staticmethod
     async def get_event(db: AsyncSession, event_id: UUID):
         event = await AdminRepository.get_event(db, event_id)
 

@@ -104,6 +104,13 @@ class AdminAvailabilityRead(BaseSchema):
     availability_status: str
 
 
+class AdminServiceSummaryRead(BaseSchema):
+    service_id: UUID
+    service_name: str
+    is_active: bool
+    event_ids: list[UUID]
+
+
 class AnnouncementUpdate(BaseSchema):
     title: str | None = Field(default=None, min_length=3, max_length=200)
     content: str | None = Field(default=None, min_length=10, max_length=5000)

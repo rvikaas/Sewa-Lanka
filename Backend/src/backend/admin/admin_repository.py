@@ -61,6 +61,38 @@ class AdminRepository:
         return result.all()
 
     @staticmethod
+    async def get_service_summaries(db: AsyncSession):
+        result = await db.execute(
+            select(
+                Service.service_id,
+                Service.service_name,
+                Service.is_active,
+                EventService.event_id,
+            )
+            .outerjoin(
+                EventService,
+                EventService.service_id == Service.service_id,
+            )
+            .order_by(Service.service_name)
+        )
+
+        services = {}
+        for service_id, service_name, is_active, event_id in result.all():
+            service = services.setdefault(
+                service_id,
+                {
+                    "service_id": service_id,
+                    "service_name": service_name,
+                    "is_active": is_active,
+                    "event_ids": [],
+                },
+            )
+            if event_id is not None:
+                service["event_ids"].append(event_id)
+
+        return list(services.values())
+
+    @staticmethod
     async def get_event_availability(
         db: AsyncSession,
         event_id: UUID
