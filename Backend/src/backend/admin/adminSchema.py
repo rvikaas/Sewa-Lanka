@@ -1,5 +1,5 @@
 from uuid import UUID
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timezone
 from pydantic import Field, field_validator, model_validator
 
 from shared.schemas.base import BaseSchema
@@ -22,6 +22,8 @@ class MobileEventCreate(BaseSchema):
     def validate_timezone(cls, value):
         if value.utcoffset() is None:
             raise ValueError("Datetime values must include a timezone")
+        if value.astimezone(timezone.utc) <= datetime.now(timezone.utc):
+            raise ValueError("Submission deadline must be in the future")
         return value
 
 

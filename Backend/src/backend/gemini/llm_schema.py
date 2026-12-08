@@ -3,7 +3,7 @@ from pydantic import BaseModel, Field
 
 
 class RequestClassification(BaseModel):
-    input_type: Literal["text", "audio"]
+    input_type: Literal["text", "audio", "multimodal"]
 
     input_language: str = Field(
         description="ISO 639-1 language code, such as si, ta, or en"

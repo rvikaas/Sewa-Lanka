@@ -59,6 +59,45 @@ async def get_requests(
 
 
 @citizen_router.post(
+    "/preview"
+)
+async def preview_request(
+    message: str | None = Form(None),
+    audio: UploadFile | None = File(None),
+    input_type: str | None = Form(None),
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_roles(UserRole.CITIZEN))
+):
+    has_message = bool(message and message.strip())
+    has_audio = audio is not None
+    if not has_message and not has_audio:
+        raise HTTPException(status_code=422, detail="Provide a text message or an audio file")
+
+    audio_bytes = None
+    mime_type = None
+    if audio:
+        if audio.content_type is None:
+            raise HTTPException(status_code=415, detail="Audio MIME type is missing")
+        mime_type = audio.content_type.split(";", 1)[0].strip().lower()
+        allowed_types = {"audio/mpeg", "audio/wav", "audio/webm", "audio/ogg", "audio/mp4", "audio/aac", "audio/flac", "audio/x-m4a"}
+        if mime_type not in allowed_types:
+            raise HTTPException(status_code=415, detail="Unsupported audio format")
+        audio_bytes = await audio.read()
+        if not audio_bytes:
+            raise HTTPException(status_code=422, detail="Uploaded audio file is empty")
+        if len(audio_bytes) > 20 * 1024 * 1024:
+            raise HTTPException(status_code=413, detail="Audio file must be 20 MB or smaller")
+
+    return await CitizenRequestService.preview_request(
+        db=db,
+        message=message.strip() if has_message else None,
+        audio_bytes=audio_bytes,
+        mime_type=mime_type,
+        input_type=input_type,
+    )
+
+
+@citizen_router.post(
     "",
     response_model=CitizenRequestRead,
     status_code=status.HTTP_201_CREATED
@@ -66,18 +105,18 @@ async def get_requests(
 async def create_request(
     message: str | None = Form(None),
     audio: UploadFile | None = File(None),
+    input_type: str | None = Form(None),
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_roles(UserRole.CITIZEN))
 ):
 
-    # Require either text or audio, but not both
     has_message = bool(message and message.strip())
     has_audio = audio is not None
 
-    if has_message == has_audio:
+    if not has_message and not has_audio:
         raise HTTPException(
             status_code=422,
-            detail="Provide either a text message or an audio file"
+            detail="Provide a text message or an audio file"
         )
 
     audio_bytes = None
@@ -92,10 +131,18 @@ async def create_request(
             "audio/ogg",
             "audio/mp4",
             "audio/aac",
-            "audio/flac"
+            "audio/flac",
+            "audio/x-m4a"
         }
 
-        if audio.content_type not in allowed_types:
+        if audio.content_type is None:
+            raise HTTPException(
+                status_code=415,
+                detail="Audio MIME type is missing"
+            )
+
+        mime_type = audio.content_type.split(";", 1)[0].strip().lower()
+        if mime_type not in allowed_types:
             raise HTTPException(
                 status_code=415,
                 detail="Unsupported audio format"
@@ -109,20 +156,20 @@ async def create_request(
                 detail="Uploaded audio file is empty"
             )
 
-        if len(audio_bytes) > 10 * 1024 * 1024:
+        if len(audio_bytes) > 20 * 1024 * 1024:
             raise HTTPException(
                 status_code=413,
-                detail="Audio file must be 10 MB or smaller"
+                detail="Audio file must be 20 MB or smaller"
             )
 
-        mime_type = audio.content_type
 
     return await CitizenRequestService.create_request(
         db=db,
         citizen_id=user.id,
         message=message.strip() if has_message else None,
         audio_bytes=audio_bytes,
-        mime_type=mime_type
+        mime_type=mime_type,
+        input_type=input_type
     )
 
 

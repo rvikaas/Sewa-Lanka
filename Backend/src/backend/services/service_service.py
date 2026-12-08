@@ -1,5 +1,6 @@
 import logging
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 from uuid import UUID
 
 from fastapi import HTTPException, status
@@ -29,6 +30,8 @@ from services.serviceSchema import (
 )
 from services.service_repository import ServiceRepository
 from shared.schemas.schema import CitizenRequestRead, MobileEventRead
+
+logger = logging.getLogger(__name__)
 
 logger = logging.getLogger(__name__)
 
@@ -308,47 +311,133 @@ class ServiceService:
         announcements = []
         language_content: dict[str, str] = {}
 
-        try:
-            for citizen_id, preferred_language in citizens:
-                language_code, language_name = (
-                    ServiceService._announcement_language(
-                        preferred_language
+        for citizen_id, preferred_language in citizens:
+            language_code, language_name = (
+                ServiceService._announcement_language(preferred_language)
+            )
+            if language_code not in language_content:
+                if announcement_type == "event_created":
+                    language_content[language_code] = (
+                        ServiceService._fallback_event_announcement(
+                            event,
+                            announcement_type,
+                            language_code,
+                        )
                     )
-                )
-                if language_code not in language_content:
-                    content = await generate_event_announcement(
-                        event_details={
-                            "announcement_stage": announcement_type,
-                            "event_name": event.event_name,
-                            "target_location": event.target_location,
-                            "target_district": event.target_district,
-                            "venue": event.venue,
-                            "submission_deadline": event.submission_deadline,
-                            "start_datetime": event.start_datetime,
-                            "end_datetime": event.end_datetime
-                        },
-                        language=language_name
-                    )
-                    language_content[language_code] = content.content
+                else:
+                    try:
+                        content = await generate_event_announcement(
+                            event_details={
+                                "announcement_stage": announcement_type,
+                                "event_name": event.event_name,
+                                "target_location": event.target_location,
+                                "target_district": event.target_district,
+                                "venue": event.venue,
+                                "submission_deadline": event.submission_deadline,
+                                "start_datetime": event.start_datetime,
+                                "end_datetime": event.end_datetime
+                            },
+                            language=language_name
+                        )
+                        language_content[language_code] = content.content
+                    except Exception as exc:
+                        logger.warning(
+                            "Gemini announcement fallback used for event %s in %s",
+                            event.event_id,
+                            language_code,
+                            exc_info=exc,
+                        )
+                        language_content[language_code] = (
+                            ServiceService._fallback_event_announcement(
+                                event,
+                                announcement_type,
+                                language_code,
+                            )
+                        )
 
-                announcements.append(
-                    EventAnnouncement(
-                        event_id=event.event_id,
-                        citizen_id=citizen_id,
-                        announcement_type=announcement_type,
-                        language=language_code,
-                        content=language_content[language_code],
-                        status="published",
-                        published_at=now
-                    )
+            announcements.append(
+                EventAnnouncement(
+                    event_id=event.event_id,
+                    citizen_id=citizen_id,
+                    announcement_type=announcement_type,
+                    language=language_code,
+                    content=language_content[language_code],
+                    status="published",
+                    published_at=now
                 )
-        except Exception as exc:
-            raise HTTPException(
-                status_code=status.HTTP_502_BAD_GATEWAY,
-                detail="Unable to generate citizen event announcements"
-            ) from exc
+            )
 
         return announcements
+
+    @staticmethod
+    def _fallback_event_announcement(
+        event: MobileEvent,
+        announcement_type: str,
+        language_code: str,
+    ) -> str:
+        deadline = ServiceService._format_sri_lanka_datetime(
+            event.submission_deadline
+        )
+
+        if announcement_type == "event_confirmed":
+            start = ServiceService._format_sri_lanka_datetime(
+                event.start_datetime
+            )
+            end = ServiceService._format_sri_lanka_datetime(
+                event.end_datetime
+            )
+            venue = event.venue or event.target_location
+
+            if language_code == "si":
+                schedule = f"{start} සිට {end}" if end else start
+                return (
+                    f"{event.event_name} තහවුරු කරන ලදී. ස්ථානය: {venue}, "
+                    f"{event.target_district}. දිනය සහ වේලාව: {schedule}."
+                )
+            if language_code == "ta":
+                schedule = f"{start} முதல் {end}" if end else start
+                return (
+                    f"{event.event_name} உறுதிப்படுத்தப்பட்டது. இடம்: {venue}, "
+                    f"{event.target_district}. தேதி மற்றும் நேரம்: {schedule}."
+                )
+            schedule = f"{start} to {end}" if end else start
+            return (
+                f"{event.event_name} is confirmed. Venue: {venue}, "
+                f"{event.target_district}. Date and time: {schedule}."
+            )
+
+        if language_code == "si":
+            return (
+                f"ඔබේ {event.target_location}, {event.target_district} ප්‍රදේශය සඳහා "
+                f"රජයේ ජංගම සේවා වැඩසටහනක් නිර්මාණය කර ඇත. කරුණාකර ඔබගේ ඉල්ලීම් "
+                f"ඉදිරිපත් කරන්න. ඉල්ලීම් ඉදිරිපත් කිරීමේ අවසන් දිනය සහ වේලාව: "
+                f"{deadline}."
+            )
+        if language_code == "ta":
+            return (
+                f"உங்கள் {event.target_location}, {event.target_district} "
+                f"பகுதிக்காக அரச நடமாடும் சேவை நிகழ்வு உருவாக்கப்பட்டுள்ளது. "
+                f"தயவுசெய்து உங்கள் கோரிக்கைகளைச் சமர்ப்பிக்கவும். "
+                f"கோரிக்கைகளைச் சமர்ப்பிப்பதற்கான கடைசி தேதி மற்றும் நேரம்: "
+                f"{deadline}."
+            )
+        return (
+            f"A Government Mobile Service event has been created for your "
+            f"location in {event.target_location}, {event.target_district}. "
+            f"Please submit your requests. The submission deadline is "
+            f"{deadline}."
+        )
+
+    @staticmethod
+    def _format_sri_lanka_datetime(value: datetime | None) -> str:
+        if value is None:
+            return "Not specified"
+        try:
+            return value.astimezone(ZoneInfo("Asia/Colombo")).strftime(
+                "%Y-%m-%d %H:%M"
+            )
+        except (TypeError, ValueError):
+            return str(value)
 
     @staticmethod
     async def _prepare_publication(

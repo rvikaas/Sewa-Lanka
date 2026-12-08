@@ -38,7 +38,7 @@ class UserService:
             district=data.district,
             preferred_language=data.preferred_language,
             role=UserRole.CITIZEN.value,
-            created_at=datetime.datetime.now()
+            created_at=datetime.datetime.now(datetime.timezone.utc)
         )
 
         return await UserRepository.create(db, user)

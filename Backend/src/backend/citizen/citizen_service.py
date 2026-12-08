@@ -9,7 +9,11 @@ from shared.schemas.schema import CitizenRequestRead
 from citizen.citizen_repository import (
     CitizenRequestRepository
 )
-from gemini.gemini import classify_request
+from gemini.gemini import (
+    GeminiAudioMimeTypeError,
+    GeminiAudioPayloadError,
+    classify_request,
+)
 
 
 class CitizenRequestService:
@@ -96,12 +100,72 @@ class CitizenRequestService:
         await CitizenRequestRepository.delete(db, request)
 
     @staticmethod
+    async def preview_request(
+        db: AsyncSession,
+        message: str | None,
+        audio_bytes: bytes | None,
+        mime_type: str | None,
+        input_type: str | None = None,
+    ):
+        services = [
+            service
+            for service in await CitizenRequestRepository.get_all_services(db)
+            if service.is_active
+        ]
+        if not services:
+            raise HTTPException(status_code=422, detail="No active service is available")
+
+        service_list = [
+            {"service_name": service.service_name, "description": service.description}
+            for service in services
+        ]
+        inferred_type = (
+            input_type if input_type in {"text", "audio", "multimodal"}
+            else (
+                "multimodal" if message and audio_bytes
+                else "audio" if audio_bytes
+                else "text"
+            )
+        )
+
+        try:
+            classification = await classify_request(
+                message=message,
+                audio_bytes=audio_bytes,
+                mime_type=mime_type,
+                input_type=inferred_type,
+                services=service_list,
+            )
+        except GeminiAudioMimeTypeError as exc:
+            raise HTTPException(status_code=415, detail=str(exc)) from exc
+        except GeminiAudioPayloadError as exc:
+            raise HTTPException(status_code=413, detail=str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail="Unable to analyze the citizen request - Gemini service error") from exc
+
+        request_text = message.strip() if message else classification.request_text.strip()
+        if not request_text:
+            raise HTTPException(status_code=422, detail="Could not extract the request text")
+
+        selected_service = next(
+            (service for service in services if service.service_name == classification.service_name),
+            None,
+        )
+        return {
+            "input_type": classification.input_type,
+            "input_language": classification.input_language,
+            "request_text": request_text,
+            "service_name": selected_service.service_name if selected_service else None,
+        }
+
+    @staticmethod
     async def create_request(
         db: AsyncSession,
         citizen_id: UUID,
         message: str | None,
         audio_bytes: bytes | None,
-        mime_type: str | None
+        mime_type: str | None,
+        input_type: str | None = None,
     ):
 
         services = [
@@ -125,7 +189,14 @@ class CitizenRequestService:
             for service in services
         ]
 
-        input_type = "audio" if audio_bytes is not None else "text"
+        input_type = (
+            input_type if input_type in {"text", "audio", "multimodal"}
+            else (
+                "multimodal" if message and audio_bytes
+                else "audio" if audio_bytes
+                else "text"
+            )
+        )
 
 
 
@@ -139,6 +210,10 @@ class CitizenRequestService:
                 services=service_list
             )
 
+        except GeminiAudioMimeTypeError as exc:
+            raise HTTPException(status_code=415, detail=str(exc)) from exc
+        except GeminiAudioPayloadError as exc:
+            raise HTTPException(status_code=413, detail=str(exc)) from exc
         except Exception as exc:
             raise HTTPException(
                 status_code=502,
