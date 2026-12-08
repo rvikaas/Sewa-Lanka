@@ -39,9 +39,9 @@ export const M3 = {
     nocamp: (c) =>
       `Your city ${c} has not been selected for a mobile service campaign yet. You can still send your problems now. They will be sent to the responsible department once your city is selected.`,
     ok: (w, d, c, s) =>
-      `I understood this as a ${w} problem in ${c}.\nResponsible department: ${d}.\nStatus: Pending. ${s ? 'Your request has been sent to the department.' : 'Your request will be sent to the department once your city is selected.'}`,
+      `This request is classified as a ${w} issue in ${c}.\nResponsible service: ${d}.\nStatus: Pending. ${s ? 'The request has been sent to the service.' : 'The request will be sent to the service once the city is selected.'}`,
     needText: () =>
-      'Please type a short description of the problem. I could not read text from your message.',
+      'Please type a short description of the problem. No text could be read from the message.',
   },
   si: {
     camp: (c, dl) =>

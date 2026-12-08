@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 from uuid import UUID
 
 from sqlalchemy import delete, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -79,15 +80,100 @@ class ServiceRepository:
     @staticmethod
     async def get_requests(
         db: AsyncSession,
-        service_id: UUID
+        service_id: UUID,
+        district: str | None = None,
     ):
-        result = await db.execute(
-            select(CitizenRequest)
+        query = (
+            select(
+                CitizenRequest,
+                User.full_name,
+                User.location,
+                User.district,
+            )
+            .join(User, User.id == CitizenRequest.citizen_id)
             .where(CitizenRequest.assigned_service_id == service_id)
-            .order_by(CitizenRequest.submitted_at.desc())
+        )
+        if district:
+            query = query.where(User.district == district)
+        result = await db.execute(
+            query.order_by(CitizenRequest.submitted_at.desc())
         )
 
-        return result.scalars().all()
+        return result.all()
+
+    @staticmethod
+    async def get_citizens_in_location(
+        db: AsyncSession,
+        district: str,
+        location: str,
+    ):
+        result = await db.execute(
+            select(User.id, User.preferred_language)
+            .where(
+                User.role == "citizen",
+                User.district == district,
+                User.location == location,
+            )
+        )
+        return result.all()
+
+    @staticmethod
+    async def sync_event_services_from_requests(
+        db: AsyncSession,
+        event: MobileEvent,
+    ):
+        if not event.target_district:
+            return
+
+        request_result = await db.execute(
+            select(CitizenRequest.assigned_service_id, CitizenRequest.input_language)
+            .join(User, User.id == CitizenRequest.citizen_id)
+            .where(
+                User.location == event.target_location,
+                User.district == event.target_district,
+                CitizenRequest.submitted_at <= event.submission_deadline,
+                CitizenRequest.assigned_service_id.is_not(None),
+            )
+        )
+        demand_by_service = {}
+        for service_id, language in request_result.all():
+            demand = demand_by_service.setdefault(
+                service_id,
+                {"count": 0, "sinhala": False, "tamil": False},
+            )
+            demand["count"] += 1
+            normalized_language = (language or "").strip().lower().split("-", 1)[0]
+            demand["sinhala"] |= normalized_language in {"si", "sinhala"}
+            demand["tamil"] |= normalized_language in {"ta", "tamil"}
+
+        existing_result = await db.execute(
+            select(EventService).where(EventService.event_id == event.event_id)
+        )
+        for assignment in existing_result.scalars().all():
+            if assignment.service_id not in demand_by_service:
+                await db.delete(assignment)
+
+        now = datetime.now(timezone.utc)
+        for service_id, demand in demand_by_service.items():
+            event_service = insert(EventService).values(
+                event_id=event.event_id,
+                service_id=service_id,
+                expected_request_count=demand["count"],
+                required_staff_count=4,
+                sinhala_officer_required=demand["sinhala"],
+                tamil_officer_required=demand["tamil"],
+                confirmation_status="awaiting_schedule",
+                invited_at=now,
+            )
+            statement = event_service.on_conflict_do_update(
+                index_elements=[EventService.event_id, EventService.service_id],
+                set_={
+                    "expected_request_count": event_service.excluded.expected_request_count,
+                    "sinhala_officer_required": event_service.excluded.sinhala_officer_required,
+                    "tamil_officer_required": event_service.excluded.tamil_officer_required,
+                },
+            )
+            await db.execute(statement)
 
     @staticmethod
     async def get_event_assignment(
@@ -136,12 +222,14 @@ class ServiceRepository:
         event_id: UUID
     ):
         result = await db.execute(
-            select(User.id, User.preferred_language)
-            .join(CitizenRequest, CitizenRequest.citizen_id == User.id)
-            .where(CitizenRequest.event_id == event_id)
-            .distinct()
+            select(MobileEvent).where(MobileEvent.event_id == event_id)
         )
-        return result.all()
+        event = result.scalar_one_or_none()
+        if not event or not event.target_district:
+            return []
+        return await ServiceRepository.get_citizens_in_location(
+            db, event.target_district, event.target_location
+        )
 
     @staticmethod
     async def commit_event_workflow(

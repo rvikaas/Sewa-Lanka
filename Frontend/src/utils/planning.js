@@ -1,5 +1,5 @@
 import { getHoliday } from '../data/holidays';
-import { iso } from './helpers';
+import { addDays, colomboIso } from './helpers';
 
 export function districtOfCity(districts, city) {
   return Object.keys(districts).find((d) => districts[d].includes(city)) || '';
@@ -20,8 +20,8 @@ export function ensureCityInDistrict(districts, district, rawName) {
 }
 
 export function isDayAvailable(dateStr, neededDeptIds, depts, events, exceptEventId = null) {
-  const d = new Date(`${dateStr}T00:00`);
-  if (Number.isNaN(d.getTime()) || [0, 6].includes(d.getDay()) || getHoliday(dateStr)) {
+  const d = new Date(`${dateStr}T12:00:00+05:30`);
+  if (Number.isNaN(d.getTime()) || [0, 6].includes(d.getUTCDay()) || getHoliday(dateStr)) {
     return false;
   }
   return neededDeptIds.every((id) => {
@@ -61,16 +61,22 @@ export function buildPlannedEvents(state, deptId, cities) {
       .filter((c) => c.city === city)
       .sort((a, b) => b.created - a.created)[0];
 
-    let d = new Date();
-    d.setDate(d.getDate() + 14);
+    let dateStr = addDays(14);
+    let d = new Date(`${dateStr}T12:00:00+05:30`);
     if (camp && camp.deadline) {
-      const dlDate = new Date(`${camp.deadline}T00:00`);
-      dlDate.setDate(dlDate.getDate() + 14);
-      if (dlDate > d) d = dlDate;
+      const [year, month, day] = camp.deadline.split('-').map(Number);
+      const deadlineDate = new Date(Date.UTC(year, month - 1, day + 14));
+      const deadlineDateStr = colomboIso(deadlineDate);
+      const deadlineDay = new Date(`${deadlineDateStr}T12:00:00+05:30`);
+      if (deadlineDay > d) {
+        d = deadlineDay;
+        dateStr = deadlineDateStr;
+      }
     }
 
-    for (let i = 0; i < 500 && !isDayAvailable(iso(d), need, state.depts, nextEvents); i++) {
-      d.setDate(d.getDate() + 1);
+    for (let i = 0; i < 500 && !isDayAvailable(dateStr, need, state.depts, nextEvents); i++) {
+      d = new Date(d.getTime() + 24 * 60 * 60 * 1000);
+      dateStr = colomboIso(d);
     }
 
     const eid = `e${Date.now()}${plannedCount}`;
@@ -78,7 +84,7 @@ export function buildPlannedEvents(state, deptId, cities) {
       id: eid,
       city,
       district: districtOfCity(state.districts, city),
-      date: iso(d),
+      date: dateStr,
       start: '09:00',
       end: '15:00',
       venue: '',

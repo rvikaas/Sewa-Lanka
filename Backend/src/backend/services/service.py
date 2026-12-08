@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database.database import get_db
@@ -42,10 +42,11 @@ async def get_events(
     response_model=list[CitizenRequestRead]
 )
 async def get_requests(
+    district: str | None = Query(default=None),
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_roles(UserRole.SERVICE_OFFICER))
 ):
-    return await ServiceService.get_requests(db, user.id)
+    return await ServiceService.get_requests(db, user.id, district)
 
 
 @service_router.post(
@@ -53,10 +54,11 @@ async def get_requests(
     response_model=ServiceRequestSummaryRead
 )
 async def summarize_requests(
+    district: str | None = Query(default=None),
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_roles(UserRole.SERVICE_OFFICER))
 ):
-    return await ServiceService.summarize_requests(db, user.id)
+    return await ServiceService.summarize_requests(db, user.id, district)
 
 
 @service_router.get(

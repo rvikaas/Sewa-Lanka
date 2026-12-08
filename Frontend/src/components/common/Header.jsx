@@ -1,5 +1,5 @@
 import React from 'react';
-import emblemImg from '../../assets/emblem.png';
+import logoImg from '../../assets/logo.png';
 import { useApp } from '../../context/AppContext';
 import LanguageSwitcher from './LanguageSwitcher';
 
@@ -12,7 +12,7 @@ export default function Header({ title, subtitle }) {
 
   return (
     <header className="tb">
-      <img src={emblemImg} alt="" style={{ height: '44px', width: 'auto' }} />
+      <img src={logoImg} alt="SewaLanka logo" style={{ height: '44px', width: 'auto' }} />
       <div>
         <b>{t(title)}</b>
         <small>{t(subtitle)}</small>

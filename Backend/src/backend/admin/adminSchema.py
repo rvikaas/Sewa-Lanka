@@ -13,6 +13,7 @@ from shared.schemas.schema import EventStatus
 class MobileEventCreate(BaseSchema):
     event_name: str = Field(min_length=3, max_length=200)
     target_location: str = Field(min_length=2, max_length=255)
+    target_district: str = Field(min_length=2, max_length=100)
     submission_deadline: datetime
     venue: str | None = None
 
@@ -87,4 +88,3 @@ class AdminServiceSummaryRead(BaseSchema):
     service_name: str
     is_active: bool
     event_ids: list[UUID]
-

@@ -13,8 +13,8 @@ class RequestClassification(BaseModel):
         description="Original text or accurate audio transcription"
     )
 
-    service_id: str | None = Field(
-        description="Exact service UUID from the available service list, or null"
+    service_name: str | None = Field(
+        description="Exact service name from the available service list, or null"
     )
 
 

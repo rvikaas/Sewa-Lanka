@@ -21,8 +21,8 @@ export default function CitizenChat({ citizen }) {
   const [chat, setChat] = useState([]);
   const [pend, setPend] = useState([]);
   const [text, setText] = useState('');
-  const [eventIdInput, setEventIdInput] = useState('');
   const [recording, setRecording] = useState(false);
+  const [classificationPreview, setClassificationPreview] = useState(null);
   const sending = Boolean(pendingActions.citizenRequest);
 
   const msgsRef = useRef(null);
@@ -30,6 +30,7 @@ export default function CitizenChat({ citizen }) {
   const recRef = useRef(null);
   const chunksRef = useRef([]);
   const voiceUsedRef = useRef(false);
+  const stopRecordingRef = useRef(null);
 
   const baseMessages = useMemo(() => {
     if (apiMode) {
@@ -37,7 +38,7 @@ export default function CitizenChat({ citizen }) {
       const base = [
         {
           f: 'ai',
-          t: t('Describe your request in text or record a voice note. Enter the campaign Event ID below to submit.'),
+          t: t('Describe your request in text or record a voice note.'),
         },
       ];
       anns.forEach((a) => base.push({ f: 'ai', t: a.content }));
@@ -69,34 +70,76 @@ export default function CitizenChat({ citizen }) {
 
   const handleSend = async () => {
     if (sending) return;
+    msgsRef.current?.querySelectorAll('audio').forEach((audio) => audio.pause());
+
+    if (recRef.current) {
+      try {
+        recRef.current.stop();
+      } catch {
+        recRef.current = null;
+      }
+    }
+
+    let files = pend;
+    if (mrRef.current) {
+      const recorder = mrRef.current;
+      const recordedFile = await new Promise((resolve) => {
+        stopRecordingRef.current = resolve;
+        if (recorder.state !== 'inactive') recorder.stop();
+      });
+      if (recordedFile) files = [...files, recordedFile];
+    }
+
     const trimmed = text.trim();
-    const hasAudio = pend.some((f) => f.type?.startsWith('audio/'));
-    if (!trimmed && !pend.length) return;
+    const hasAudio = files.some((f) => f.type?.startsWith('audio/') && f.file?.size > 0);
 
-    const files = pend;
-    setPend([]);
-    setChat((prev) => [...prev, { f: 'u', t: trimmed, files }]);
-
-    if (!trimmed && !(apiMode && hasAudio)) {
-      setChat((prev) => [...prev, { f: 'ai', k: 'needText', a: [] }]);
+    if (!trimmed && !hasAudio) {
+      showToast('Enter text or record a voice note.');
       return;
     }
 
-    const res = await submitCitizenRequest({
-      citizen,
-      text: trimmed,
-      files,
-      voiceUsed: voiceUsedRef.current,
-      eventId: eventIdInput.trim(),
-    });
-    if (!res) return;
+    if (apiMode) {
+      const res = await submitCitizenRequest({
+        citizen,
+        text: trimmed,
+        files,
+        voiceUsed: voiceUsedRef.current,
+      });
+      if (res?.error) {
+        const message = res.error === 'Could not identify a suitable service for this request - Gemini service error'
+          ? 'Please type your request or try again in a few minutes.'
+          : 'Please try again in a few minutes.';
+        setChat((prev) => [
+          ...prev,
+          { f: 'ai', t: t(message) },
+        ]);
+        return;
+      }
+      if (!res) return;
 
-    setChat((prev) => [
-      ...prev,
-      { f: 'ai', k: 'ok', a: [res.word, res.deptName, res.city || '-', res.sent] },
-    ]);
-    voiceUsedRef.current = false;
-    setText('');
+      setChat((prev) => [...prev, { f: 'u', t: trimmed, files }]);
+      setPend([]);
+      setText('');
+      setClassificationPreview({
+        request_text: res.request?.request_text || trimmed,
+        input_language: res.request?.input_language,
+        service_name: res.request?.assigned_service_name || res.deptName,
+      });
+      voiceUsedRef.current = false;
+      return;
+    }
+
+    if (!apiMode) {
+      setChat((prev) => [...prev, { f: 'u', t: trimmed, files }]);
+      setPend([]);
+      setText('');
+      const res = await submitCitizenRequest({ citizen, text: trimmed, files, voiceUsed: voiceUsedRef.current });
+      if (res) {
+        setChat((prev) => [...prev, { f: 'ai', k: 'ok', a: [res.word, res.deptName, res.city || '-', res.sent] }]);
+      }
+      voiceUsedRef.current = false;
+      return;
+    }
   };
 
   const handleMic = () => {
@@ -121,20 +164,55 @@ export default function CitizenChat({ citizen }) {
       .getUserMedia({ audio: true })
       .then((stream) => {
         chunksRef.current = [];
-        const mr = new MediaRecorder(stream);
+        const mimeType =
+          (window.MediaRecorder.isTypeSupported?.('audio/webm;codecs=opus') && 'audio/webm;codecs=opus') ||
+          (window.MediaRecorder.isTypeSupported?.('audio/mp4') && 'audio/mp4') ||
+          '';
+        const mr = mimeType
+          ? new MediaRecorder(stream, { mimeType })
+          : new MediaRecorder(stream);
         mrRef.current = mr;
 
-        mr.ondataavailable = (e) => chunksRef.current.push(e.data);
+        mr.ondataavailable = (e) => {
+          if (e.data?.size > 0) chunksRef.current.push(e.data);
+        };
         mr.onstop = () => {
-          const blob = new Blob(chunksRef.current, { type: 'audio/webm' });
-          const file = new File([blob], 'voice-note.webm', { type: 'audio/webm' });
-          setPend((prev) => [
-            ...prev,
-            { name: 'voice-note.webm', type: 'audio/webm', url: URL.createObjectURL(blob), file },
-          ]);
-          stream.getTracks().forEach((tr) => tr.stop());
+          const actualMimeType = mr.mimeType || mimeType || 'audio/webm';
+          const extension = actualMimeType.includes('mp4') ? 'm4a' : 'webm';
+          const blob = new Blob(chunksRef.current, { type: actualMimeType });
+          if (blob.size <= 0) {
+            showToast('No audio was recorded. Please try again or type manually.');
+            stream.getTracks().forEach((track) => track.stop());
+            mrRef.current = null;
+            setRecording(false);
+            stopRecordingRef.current?.(null);
+            stopRecordingRef.current = null;
+            return;
+          }
+          if (blob.size > 20 * 1024 * 1024) {
+            showToast('Recorded audio exceeds 20 MB. Please re-record a shorter message.');
+            stream.getTracks().forEach((track) => track.stop());
+            mrRef.current = null;
+            setRecording(false);
+            stopRecordingRef.current?.(null);
+            stopRecordingRef.current = null;
+            return;
+          }
+          const file = new File([blob], `voice-note.${extension}`, { type: actualMimeType });
+          const recordedFile = {
+            name: file.name,
+            type: file.type,
+            size: file.size,
+            url: URL.createObjectURL(blob),
+            file,
+          };
+          setClassificationPreview(null);
+          setPend((prev) => [...prev, recordedFile]);
+          stream.getTracks().forEach((track) => track.stop());
           mrRef.current = null;
           setRecording(false);
+          stopRecordingRef.current?.(recordedFile);
+          stopRecordingRef.current = null;
         };
 
         const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -161,7 +239,12 @@ export default function CitizenChat({ citizen }) {
         mr.start();
         setRecording(true);
       })
-      .catch(() => showToast('Microphone is not available. Allow access or type your request.'));
+      .catch((error) => {
+        const denied = error?.name === 'NotAllowedError' || error?.name === 'PermissionDeniedError';
+        showToast(denied
+          ? 'Microphone permission was denied. Allow access, re-record, or type manually.'
+          : 'Microphone is not available. Re-record or type manually.');
+      });
   };
 
   return (
@@ -172,20 +255,6 @@ export default function CitizenChat({ citizen }) {
       />
 
       <div className="panel">
-        {apiMode && (
-          <div className="row" style={{ marginBottom: '10px' }}>
-            <label htmlFor="ev_id_in" style={{ margin: 0 }}>
-              {t('Campaign Event ID')}
-            </label>
-            <input
-              id="ev_id_in"
-              placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
-              value={eventIdInput}
-              onChange={(e) => setEventIdInput(e.target.value)}
-              style={{ flex: 1, minWidth: '220px' }}
-            />
-          </div>
-        )}
         <div className="msgs" id="msgs" ref={msgsRef} translate="no">
           {allMessages.map((msg, idx) => (
             <div key={idx} className={`b ${msg.f}`}>
@@ -212,7 +281,10 @@ export default function CitizenChat({ citizen }) {
                 type="button"
                 className="lk"
                 style={{ display: 'inline', padding: '0 0 0 4px', color: 'inherit' }}
-                onClick={() => setPend((prev) => prev.filter((_, idx) => idx !== i))}
+                onClick={() => {
+                  setClassificationPreview(null);
+                  setPend((prev) => prev.filter((_, idx) => idx !== i));
+                }}
                 aria-label="Remove"
               >
                 {'\u2715'}
@@ -220,6 +292,24 @@ export default function CitizenChat({ citizen }) {
             </span>
           ))}
         </div>
+
+        {classificationPreview && (
+          <div className="panel" style={{ marginBottom: '10px' }}>
+            <b>{t('Classification preview')}</b>
+            <p style={{ margin: '6px 0' }}>
+              {t('Transcript')}: {classificationPreview.request_text || '-'}
+            </p>
+            <p style={{ margin: '6px 0' }}>
+              {t('Detected language')}: {t(classificationPreview.input_language === 'si' ? 'Sinhala' : classificationPreview.input_language === 'ta' ? 'Tamil' : classificationPreview.input_language === 'en' ? 'English' : classificationPreview.input_language || 'Other')}
+            </p>
+            <p style={{ margin: '6px 0' }}>
+              {t('Matched service')}: {classificationPreview.service_name || t('No matching service')}
+            </p>
+            {pend.filter((f) => f.type.startsWith('audio/')).map((f, idx) => (
+              <audio key={idx} src={f.url} controls style={{ display: 'block', width: '100%', marginTop: '6px' }} />
+            ))}
+          </div>
+        )}
 
         <div className="comp">
           <button
@@ -237,7 +327,10 @@ export default function CitizenChat({ citizen }) {
             placeholder={t('Describe what you need here...')}
             value={text}
             disabled={sending}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => {
+              setClassificationPreview(null);
+              setText(e.target.value);
+            }}
             onKeyDown={(e) => {
               if (e.key === 'Enter') handleSend();
             }}
@@ -249,7 +342,7 @@ export default function CitizenChat({ citizen }) {
       </div>
 
       <p style={{ fontSize: '12.5px', color: 'var(--mut)' }}>
-        {t('AI answers are not official information. Please confirm with the relevant office.')}
+        {t('AI can make mistakes. Please verify important information with the relevant government service.')}
       </p>
     </>
   );

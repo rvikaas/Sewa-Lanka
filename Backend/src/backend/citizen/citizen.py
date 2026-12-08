@@ -64,7 +64,6 @@ async def get_requests(
     status_code=status.HTTP_201_CREATED
 )
 async def create_request(
-    event_id: UUID = Form(...),
     message: str | None = Form(None),
     audio: UploadFile | None = File(None),
     db: AsyncSession = Depends(get_db),
@@ -121,7 +120,6 @@ async def create_request(
     return await CitizenRequestService.create_request(
         db=db,
         citizen_id=user.id,
-        event_id=event_id,
         message=message.strip() if has_message else None,
         audio_bytes=audio_bytes,
         mime_type=mime_type

@@ -27,8 +27,8 @@ export default function AdminPortal() {
 
   return (
     <SidebarShell
-      title="Government of Sri Lanka"
-      subtitle="GovReach – Administrator"
+      title="SewaLanka - Government of Sri Lanka"
+      subtitle="SewaLanka – Administrator"
       navItems={ADMIN_NAV}
       activeTab={tabA}
       onTabChange={setTabA}

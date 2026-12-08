@@ -44,7 +44,7 @@ export default function DepartmentPortal({ deptId, asAdmin }) {
   return (
     <SidebarShell
       title={dept.name}
-      subtitle="GovReach – Department officer"
+      subtitle="SewaLanka – Department officer"
       navItems={DEPT_NAV}
       activeTab={tabD}
       onTabChange={setTabD}

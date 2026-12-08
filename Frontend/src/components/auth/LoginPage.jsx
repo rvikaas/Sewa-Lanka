@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import emblemImg from '../../assets/emblem.png';
+import logoImg from '../../assets/logo.png';
 import { useApp } from '../../context/AppContext';
 import LanguageSwitcher from '../common/LanguageSwitcher';
 import SignInForm from './SignInForm';
@@ -12,10 +12,10 @@ export default function LoginPage() {
   return (
     <div className="lg2">
       <header className="gh">
-        <img src={emblemImg} alt="Sri Lanka national emblem" style={{ height: '52px', width: 'auto' }} />
+        <img src={logoImg} alt="SewaLanka logo" style={{ height: '52px', width: 'auto' }} />
         <div>
-          <b>{t('Government of Sri Lanka')}</b>
-          <small>{t('Mobile government service coordinator')}</small>
+          <b>{t('SewaLanka - Government of Sri Lanka')}</b>
+          <small>{t('AI Powered - Mobile Government Service Coordinator')}</small>
         </div>
         <LanguageSwitcher />
       </header>
@@ -27,8 +27,8 @@ export default function LoginPage() {
 
       <main className="lgm">
         <section className="lcard">
-          <h1>{t('Welcome to GovReach')}</h1>
-          <p className="sub">{t('Sign in or create an account to tell us what your village needs.')}</p>
+          <h1>{t('Welcome to SewaLanka')}</h1>
+          <p className="sub">{t('Sign in or create an account to tell us what services you need.')}</p>
 
           <div className="lbox">
             {(mode === 'in' || mode === 'up') && (
@@ -54,9 +54,6 @@ export default function LoginPage() {
             {mode === 'up' && <SignUpForm />}
           </div>
 
-          <p className="disc2">
-            {t('AI answers are not official information. Please confirm with the relevant office.')}
-          </p>
         </section>
       </main>
     </div>

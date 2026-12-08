@@ -5,6 +5,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.citizen_request import CitizenRequest
+from shared.schemas.schema import CitizenRequestRead
 from citizen.citizen_repository import (
     CitizenRequestRepository
 )
@@ -50,9 +51,19 @@ class CitizenRequestService:
         db: AsyncSession,
         citizen_id: UUID
     ):
-        return await CitizenRequestRepository.get_requests_by_citizen(
-            db, citizen_id
-        )
+        return [
+            {
+                **CitizenRequestRead.model_validate(request).model_dump(),
+                "citizen_name": citizen_name,
+                "citizen_location": location,
+                "citizen_district": district,
+                "assigned_service_name": service_name,
+            }
+            for request, citizen_name, location, district, service_name
+            in await CitizenRequestRepository.get_requests_by_citizen(
+                db, citizen_id
+            )
+        ]
 
     @staticmethod
     async def get_request(
@@ -88,44 +99,26 @@ class CitizenRequestService:
     async def create_request(
         db: AsyncSession,
         citizen_id: UUID,
-        event_id: UUID,
         message: str | None,
         audio_bytes: bytes | None,
         mime_type: str | None
     ):
 
-        event = await CitizenRequestRepository.get_event(db, event_id)
-        if not event:
-            raise HTTPException(
-                status_code=404,
-                detail="Event not found"
-            )
-
-        if event.status != "draft":
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="Requests are not being accepted for this event"
-            )
-
-        if datetime.now(timezone.utc) > event.submission_deadline:
-            raise HTTPException(
-                status_code=status.HTTP_410_GONE,
-                detail="The submission deadline has passed"
-            )
-
-        # 2. Get services participating in this event
-        services = await CitizenRequestRepository.get_all_services(db)
+        services = [
+            service
+            for service in await CitizenRequestRepository.get_all_services(db)
+            if service.is_active
+        ]
 
         if not services:
             raise HTTPException(
                 status_code=422,
-                detail="No service available in DB"
+                detail="No active service is available"
             )
 
         # 3. Prepare service information for Gemini
         service_list = [
             {
-                "service_id": str(service.service_id),
                 "service_name": service.service_name,
                 "description": service.description
             }
@@ -153,21 +146,20 @@ class CitizenRequestService:
             ) from exc
 
         # 5. Check whether Gemini identified a service
-        if not classification.service_id:
+        if not classification.service_name:
             raise HTTPException(
                 status_code=422,
                 detail="Could not identify a suitable service for this request - Gemini service error"
             )
 
-        # 6. Validate the selected service against this event
-        valid_service_ids = {
-            str(service.service_id) for service in services
-        }
-
-        if classification.service_id not in valid_service_ids:
+        selected_services = [
+            service for service in services
+            if service.service_name == classification.service_name
+        ]
+        if len(selected_services) != 1:
             raise HTTPException(
                 status_code=502,
-                detail="AI returned an invalid service ID"
+                detail="AI returned an unknown or ambiguous service name"
             )
 
         # 7. Get the request text or audio transcription
@@ -184,45 +176,21 @@ class CitizenRequestService:
             )
 
         # 8. Create database record
+        assigned_service_id = selected_services[0].service_id
         new_request = CitizenRequest(
             citizen_id=citizen_id,
-            event_id=event_id,
+            event_id=None,
             input_type=classification.input_type,
             input_language=classification.input_language,
             request_text=request_text,
-            assigned_service_id=UUID(classification.service_id),
+            assigned_service_id=assigned_service_id,
             status="pending"
         )
 
-        # Recheck under a row lock so a request cannot commit after its deadline.
-        event = await CitizenRequestRepository.get_event(
-            db, event_id, for_update=True
+        created_request = await CitizenRequestRepository.create_request_and_update_event_services(
+            db, new_request
         )
-
-        if not event:
-            await db.rollback()
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Event not found"
-            )
-
-        if event.status != "draft":
-            await db.rollback()
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="Requests are not being accepted for this event"
-            )
-
-        if datetime.now(timezone.utc) > event.submission_deadline:
-            await db.rollback()
-            raise HTTPException(
-                status_code=status.HTTP_410_GONE,
-                detail="The submission deadline has passed"
-            )
-
-        # Save the request and its event/service assignment atomically.
-        return await CitizenRequestRepository.create_request_and_update_event_service(
-            db,
-            new_request,
-            UUID(classification.service_id)
-        )
+        return {
+            **CitizenRequestRead.model_validate(created_request).model_dump(),
+            "assigned_service_name": selected_services[0].service_name,
+        }

@@ -30,6 +30,7 @@ class MobileEvent(Base):
 
     event_name: Mapped[str] = mapped_column(Text, nullable=False)
     target_location: Mapped[str] = mapped_column(Text, nullable=False)
+    target_district: Mapped[str | None] = mapped_column(Text)
 
     submission_deadline: Mapped[DateTime] = mapped_column(
         DateTime(timezone=True), nullable=False
@@ -51,6 +52,10 @@ class MobileEvent(Base):
 
     status: Mapped[str] = mapped_column(
         Text, nullable=False, server_default=text("'draft'")
+    )
+
+    scheduling_status: Mapped[str] = mapped_column(
+        Text, nullable=False, server_default=text("'collecting_requests'")
     )
 
     demand_analysis: Mapped[str | None] = mapped_column(Text)

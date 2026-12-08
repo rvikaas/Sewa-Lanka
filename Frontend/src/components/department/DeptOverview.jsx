@@ -11,7 +11,6 @@ export default function DeptOverview({ dept, mineReqs, deptEvents, onSummarize }
     [mineReqs.filter((r) => r.status === 'Pending').length, 'awaiting an event'],
     [mineReqs.filter((r) => r.status === 'Scheduled').length, 'scheduled'],
     [mineReqs.filter((r) => r.status === 'Completed').length, 'completed'],
-    [mineReqs.filter((r) => r.status === 'Follow-up').length, 'need follow-up'],
   ];
 
   const invitations = deptEvents.filter(
@@ -20,15 +19,7 @@ export default function DeptOverview({ dept, mineReqs, deptEvents, onSummarize }
   const upcoming = deptEvents.filter((e) => e.status !== 'Completed');
   return (
     <>
-      <PageHeader
-        title="Overview"
-        subtitle={`${dept.name}: demand, planned events and open follow-ups.`}
-        action={
-          <button type="button" className="btn p" onClick={onSummarize}>
-            {t('Summarize with AI')}
-          </button>
-        }
-      />
+      <PageHeader title="Overview" subtitle={`${dept.name}: demand and planned events.`} />
 
       <div className="strip">
         {stats.map(([val, label]) => (

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { getHoliday } from '../../data/holidays';
 import { useApp } from '../../context/AppContext';
-import { iso, ymd } from '../../utils/helpers';
+import { colomboIso, ymd } from '../../utils/helpers';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const EMPTY_DAYS = [];
@@ -27,7 +27,7 @@ export default function CalendarGrid({
   const { y, m } = cal;
   const first = new Date(y, m, 1);
   const daysInMonth = new Date(y, m + 1, 0).getDate();
-  const todayIso = iso(new Date());
+  const todayIso = colomboIso(new Date());
   const serviceCalendar = apiMode && sess?.role === 'dept';
   const adminCalendar = apiMode && Boolean(availabilityServiceId);
   const editingAllowed = Boolean(deptId) || serviceCalendar;
@@ -39,7 +39,7 @@ export default function CalendarGrid({
     [availabilityServiceId, backendData.availability]
   );
   const recordsByDate = useMemo(
-    () => new Map(records.map((record) => [String(record.start_datetime).slice(0, 10), record])),
+    () => new Map(records.map((record) => [colomboIso(record.start_datetime), record])),
     [records]
   );
   const [editing, setEditing] = useState(false);
@@ -54,9 +54,9 @@ export default function CalendarGrid({
             .filter(
               (record) =>
                 record.availability_status === 'unavailable' &&
-                String(record.start_datetime).slice(0, 7) === monthKey
+                colomboIso(record.start_datetime).slice(0, 7) === monthKey
             )
-            .map((record) => String(record.start_datetime).slice(0, 10))
+            .map((record) => colomboIso(record.start_datetime))
         )
       : new Set(
           (unavailableDays || []).filter((dateStr) => dateStr.slice(0, 7) === monthKey)
@@ -71,7 +71,7 @@ export default function CalendarGrid({
     const dayNum = idx + 1;
     const dateStr = ymd(y, m, dayNum);
     const holiday = getHoliday(dateStr);
-    const dayOfWeek = new Date(y, m, dayNum).getDay();
+    const dayOfWeek = new Date(`${dateStr}T12:00:00+05:30`).getUTCDay();
     const isWeekend = [0, 6].includes(dayOfWeek);
     const fixedUnavailable = isFixedUnavailable(dateStr, dayOfWeek);
     const record = recordsByDate.get(dateStr);
@@ -153,8 +153,10 @@ export default function CalendarGrid({
       const availability = Array.from({ length: daysInMonth }, (_, idx) => {
         const day = idx + 1;
         const dateStr = ymd(y, m, day);
-        const date = new Date(y, m, day);
-        const unavailable = isFixedUnavailable(dateStr, date.getDay()) || selectedDays.has(dateStr);
+        const unavailable = isFixedUnavailable(
+          dateStr,
+          new Date(`${dateStr}T12:00:00+05:30`).getUTCDay()
+        ) || selectedDays.has(dateStr);
         return {
           start_datetime: `${dateStr}T09:00:00+05:30`,
           end_datetime: `${dateStr}T10:00:00+05:30`,
@@ -169,8 +171,12 @@ export default function CalendarGrid({
     const initial = new Set(unavailableDays || []);
     for (let day = 1; day <= daysInMonth; day += 1) {
       const dateStr = ymd(y, m, day);
-      const date = new Date(y, m, day);
-      if (isFixedUnavailable(dateStr, date.getDay())) continue;
+      if (
+        isFixedUnavailable(
+          dateStr,
+          new Date(`${dateStr}T12:00:00+05:30`).getUTCDay()
+        )
+      ) continue;
       if (initial.has(dateStr) !== selectedDays.has(dateStr)) {
         toggleUnavailableDay(deptId, dateStr);
       }
@@ -179,8 +185,12 @@ export default function CalendarGrid({
   };
 
   const locale = { si: 'si-LK', ta: 'ta-LK' }[lang] || 'en-GB';
-  const monthLabel = first.toLocaleDateString(locale, { month: 'long', year: 'numeric' });
-  const leadingBlanks = Array.from({ length: first.getDay() }, (_, idx) => (
+  const monthLabel = first.toLocaleDateString(locale, {
+    timeZone: 'Asia/Colombo',
+    month: 'long',
+    year: 'numeric',
+  });
+  const leadingBlanks = Array.from({ length: new Date(Date.UTC(y, m, 1)).getUTCDay() }, (_, idx) => (
     <div key={`blank-${idx}`} className="cd x" />
   ));
   const footerNote =

@@ -29,7 +29,7 @@ export default function EventsNearMe({ citizen }) {
               <header>
                 <h3 style={{ fontSize: '18px' }}>{a.announcement_type}</h3>
                 <div className="row">
-                  <span className="chip">{fmt(String(a.published_at).slice(0, 10))}</span>
+                  <span className="chip">{fmt(a.published_at)}</span>
                   <span className={`chip ${a.read_at ? 'g' : 'w'}`}>
                     {a.read_at ? t('Read') : t('Unread')}
                     {' '}{a.read_at ? '\u2713\u2713' : '\u2713'}

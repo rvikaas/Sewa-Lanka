@@ -34,9 +34,8 @@ export default function EventCard({ event, dept }) {
   const canRespondApi =
     apiMode &&
     event.backendStatus === 'draft' &&
-    (event.serviceConfirmationStatus === 'pending' ||
-      (event.serviceConfirmationStatus === 'awaiting_schedule' &&
-        !event.availabilitySearchAfter));
+    event.schedulingStatus === 'awaiting_service_confirmation' &&
+    event.serviceConfirmationStatus === 'pending';
   const earliestDate = event.submission_deadline
     ? dateAfterDeadline(event.submission_deadline, 14)
     : '';
@@ -83,6 +82,11 @@ export default function EventCard({ event, dept }) {
             </>
           ) : (
             <>
+              {event.submission_deadline && (
+                <div style={{ color: 'var(--mut)' }}>
+                  {t('Request deadline')}: {fmt(event.submission_deadline)}
+                </div>
+              )}
               {event.start_datetime ? (
                 <div>
                   {fmt(event.date)}, {event.start} {'\u2013'} {event.end}
@@ -94,6 +98,23 @@ export default function EventCard({ event, dept }) {
                 </div>
               )}
               <div style={{ color: 'var(--mut)' }}>{event.venue || ''}</div>
+              {apiMode && event.schedulingStatus && (
+                <div style={{ color: 'var(--mut)' }}>
+                  {t(
+                    event.schedulingStatus === 'collecting_requests'
+                      ? 'Collecting requests until deadline'
+                      : event.schedulingStatus === 'awaiting_availability'
+                        ? 'Finding shared availability'
+                        : event.schedulingStatus === 'awaiting_service_confirmation'
+                          ? 'Awaiting service confirmation'
+                          : event.schedulingStatus === 'action_required'
+                            ? 'Admin action required'
+                            : event.schedulingStatus === 'confirmed'
+                              ? 'Schedule confirmed'
+                              : event.schedulingStatus
+                  )}
+                </div>
+              )}
             </>
           )}
         </div>
@@ -172,7 +193,9 @@ export default function EventCard({ event, dept }) {
                     ? 'Accepted'
                     : event.serviceConfirmationStatus === 'rejected'
                       ? 'Rejected'
-                      : 'Awaiting schedule'
+                      : event.serviceConfirmationStatus === 'pending'
+                        ? 'Awaiting date confirmation'
+                        : 'Awaiting schedule'
                 )}
               </span>
             )}

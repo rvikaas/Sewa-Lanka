@@ -2,18 +2,19 @@ import { DEPTN, PRB } from '../data/departments';
 import { parseDistricts } from '../data/districts';
 import { getHoliday } from '../data/holidays';
 import { classifyRequest } from './ai';
-import { addDays, genPwd, iso, rnd } from './helpers';
+import { addDays, colomboIso, genPwd, rnd } from './helpers';
 
 const STORAGE_KEY = 'govreach_v4';
 const SESSION_KEY = 'gr_s';
 
 const nextWorkingDay = (offset) => {
-  const d = new Date();
-  d.setDate(d.getDate() + offset);
-  while ([0, 6].includes(d.getDay()) || getHoliday(iso(d))) {
-    d.setDate(d.getDate() + 1);
+  let dateStr = addDays(offset);
+  let d = new Date(`${dateStr}T12:00:00+05:30`);
+  while ([0, 6].includes(d.getUTCDay()) || getHoliday(dateStr)) {
+    d = new Date(d.getTime() + 24 * 60 * 60 * 1000);
+    dateStr = colomboIso(d);
   }
-  return iso(d);
+  return dateStr;
 };
 
 export function createSeedState() {

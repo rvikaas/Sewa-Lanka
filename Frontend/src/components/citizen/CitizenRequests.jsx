@@ -31,11 +31,14 @@ export default function CitizenRequests({ citizen }) {
               {myReqs.length ? (
                 myReqs.map((r) => {
                   const ev = state.events.find((x) => x.id === r.eid);
+                  const audioFiles = (r.files || []).filter((file) =>
+                    file.type?.startsWith('audio/')
+                  );
                   return (
                     <tr key={r.id}>
                       <td style={{ maxWidth: '300px' }}>
                         {r.text}
-                        {(r.files || []).map((f, idx) => (
+                        {audioFiles.map((f, idx) => (
                           <React.Fragment key={idx}>
                             {' '}
                             <span className="chip g">{f.name}</span>
@@ -46,7 +49,7 @@ export default function CitizenRequests({ citizen }) {
                         <span className="chip">{tWord(r.word)}</span>
                       </td>
                       <td>{r.city}</td>
-                      <td>{deptName(r.deptId)}</td>
+                      <td>{r.serviceName || deptName(r.deptId)}</td>
                       <td>
                         <span className={`chip ${statusChipClass(r.status)}`}>{t(r.status)}</span>
                         <br />

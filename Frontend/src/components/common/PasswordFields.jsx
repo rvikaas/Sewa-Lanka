@@ -14,11 +14,11 @@ export default function PasswordFields({ curPw, onCurPwChange, newPw, onNewPwCha
         value={curPw}
         onChange={(e) => onCurPwChange(e.target.value)}
       />
-      <label htmlFor="pn">{t('New password (8 characters)')}</label>
+      <label htmlFor="pn">{t('New password (8 or more characters)')}</label>
       <input
         id="pn"
         type="password"
-        maxLength={8}
+        minLength={8}
         value={newPw}
         onChange={(e) => onNewPwChange(e.target.value)}
       />

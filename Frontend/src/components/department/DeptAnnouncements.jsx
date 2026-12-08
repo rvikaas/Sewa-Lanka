@@ -41,7 +41,7 @@ export default function DeptAnnouncements({ deptEvents }) {
                 <div key={a.announcement_id} className="note" style={{ marginBottom: '10px' }} translate="no">
                   <div style={{ fontSize: '12px', color: 'var(--mut)', marginBottom: '4px' }}>
                     {a.announcement_type} · {a.status} · {a.language} ·{' '}
-                    {fmt(String(a.published_at || a.created_at || '').slice(0, 10))}
+                    {fmt(a.published_at || a.created_at)}
                   </div>
                   {a.content}
                 </div>

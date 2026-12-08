@@ -4,7 +4,7 @@ import { fmt } from '../../utils/helpers';
 import PageHeader from '../common/PageHeader';
 
 export default function AdminSummary() {
-  const { state, apiMode, backendData, t } = useApp();
+  const { state, t } = useApp();
   const { reqs, feedback, depts, campaigns, events } = state;
 
   const avg = feedback.length
@@ -131,39 +131,6 @@ export default function AdminSummary() {
         </div>
       </div>
 
-      {apiMode && (
-        <div className="panel">
-          <h3>{t('Service availability')}</h3>
-          {backendData.availability.length ? (
-            <div className="tw">
-              <table>
-                <thead>
-                  <tr>
-                    <th>{t('Service')}</th>
-                    <th>{t('Start')}</th>
-                    <th>{t('End')}</th>
-                    <th>{t('Status')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {backendData.availability.map((a) => (
-                    <tr key={a.availability_id}>
-                      <td>{a.service_name}</td>
-                      <td>{new Date(a.start_datetime).toLocaleString()}</td>
-                      <td>{new Date(a.end_datetime).toLocaleString()}</td>
-                      <td>
-                        <span className="chip">{a.availability_status}</span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <div className="empty">{t('No availability slots submitted yet.')}</div>
-          )}
-        </div>
-      )}
     </>
   );
 }

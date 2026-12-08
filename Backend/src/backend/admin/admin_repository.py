@@ -29,6 +29,16 @@ class AdminRepository:
         return result.scalar_one_or_none()
 
     @staticmethod
+    async def get_event_for_update(db: AsyncSession, event_id: UUID):
+        result = await db.execute(
+            select(MobileEvent)
+            .where(MobileEvent.event_id == event_id)
+            .with_for_update()
+        )
+
+        return result.scalar_one_or_none()
+
+    @staticmethod
     async def get_requests(db: AsyncSession):
         result = await db.execute(
             select(CitizenRequest).order_by(

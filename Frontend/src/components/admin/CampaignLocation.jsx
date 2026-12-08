@@ -10,10 +10,12 @@ export default function CampaignLocation() {
     activeCampaignOf,
     startCampaigns,
     closeCampaign,
+    deleteEvent,
     pendingActions,
     t,
   } = useApp();
   const [deadline, setDeadline] = useState(() => addDays(7));
+  const [deadlineTime, setDeadlineTime] = useState('23:59');
   const [openDistricts, setOpenDistricts] = useState({});
   const [selectedCities, setSelectedCities] = useState(() => new Set());
 
@@ -33,7 +35,7 @@ export default function CampaignLocation() {
   };
 
   const handleStart = async () => {
-    const ok = await startCampaigns([...selectedCities], deadline);
+    const ok = await startCampaigns([...selectedCities], deadline, { deadlineTime });
     if (ok) {
       setSelectedCities(new Set());
     }
@@ -58,6 +60,16 @@ export default function CampaignLocation() {
             style={{ width: 'auto' }}
             value={deadline}
             onChange={(e) => setDeadline(e.target.value)}
+          />
+          <label htmlFor="cdt" style={{ margin: 0 }}>
+            {t('Deadline time')}
+          </label>
+          <input
+            id="cdt"
+            type="time"
+            style={{ width: 'auto' }}
+            value={deadlineTime}
+            onChange={(e) => setDeadlineTime(e.target.value)}
           />
         </div>
 
@@ -149,9 +161,16 @@ export default function CampaignLocation() {
                     <td>{state.reqs.filter((r) => r.city === c.city).length}</td>
                     <td>
                       {apiMode ? (
-                        <span className="mono" style={{ fontSize: '12px' }}>
-                          {c.id}
-                        </span>
+                        <button
+                          type="button"
+                          className="btn sm d"
+                          onClick={() => deleteEvent(c.id)}
+                          disabled={pendingActions[`deleteEvent:${c.id}`]}
+                        >
+                          {pendingActions[`deleteEvent:${c.id}`]
+                            ? t('Deleting...')
+                            : t('Delete event')}
+                        </button>
                       ) : (
                         <button
                           type="button"

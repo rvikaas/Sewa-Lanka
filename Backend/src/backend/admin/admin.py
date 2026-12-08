@@ -73,6 +73,18 @@ async def get_event(
     return await AdminService.get_event(db, event_id)
 
 
+@admin_router.delete(
+    "/events/{event_id}",
+    status_code=status.HTTP_204_NO_CONTENT
+)
+async def delete_event(
+    event_id: UUID,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_roles(UserRole.ADMIN))
+):
+    await AdminService.delete_event(db, event_id)
+
+
 @admin_router.get(
     "/requests",
     response_model=list[CitizenRequestRead]
@@ -128,4 +140,3 @@ async def get_event_service_availability(
     user: User = Depends(require_roles(UserRole.ADMIN))
 ):
     return await AdminService.get_event_availability(db, event_id)
-

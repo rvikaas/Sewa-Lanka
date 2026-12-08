@@ -7,13 +7,14 @@ import {
   citizenApi,
   getAccessToken,
   serviceApi,
+  setAuthTokens,
   setAccessToken,
   supabaseSignInWithPassword,
   supabaseSignUp,
   usersApi,
 } from '../utils/api';
 import { classifyRequest } from '../utils/ai';
-import { genPwd } from '../utils/helpers';
+import { colomboIso, genPwd } from '../utils/helpers';
 import { buildPlannedEvents, districtOfCity, ensureCityInDistrict, isDayAvailable } from '../utils/planning';
 import { loadSession, loadState, saveSession, saveState } from '../utils/store';
 
@@ -37,7 +38,14 @@ function toDateStr(isoStr) {
   if (!isoStr) return '';
   const d = new Date(isoStr);
   if (Number.isNaN(d.getTime())) return String(isoStr).slice(0, 10);
-  return d.toISOString().slice(0, 10);
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Colombo',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(d);
+  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  return `${values.year}-${values.month}-${values.day}`;
 }
 
 function toTimeStr(isoStr) {
@@ -61,7 +69,7 @@ function mapBackendEvent(ev, districts) {
     event_name: ev.event_name,
     city: ev.target_location,
     target_location: ev.target_location,
-    district: districtOfCity(districts, ev.target_location),
+    district: ev.target_district || districtOfCity(districts, ev.target_location),
     date: startDate || deadlineDate || '',
     start: toTimeStr(ev.start_datetime) || '09:00',
     end: toTimeStr(ev.end_datetime) || '15:00',
@@ -71,6 +79,7 @@ function mapBackendEvent(ev, districts) {
     end_datetime: ev.end_datetime,
     status: EVENT_STATUS_MAP[ev.status] || ev.status,
     backendStatus: ev.status,
+    schedulingStatus: ev.scheduling_status,
     serviceConfirmationStatus: ev.service_confirmation_status,
     availabilitySearchAfter: ev.availability_search_after,
     demand_analysis: ev.demand_analysis || '',
@@ -86,9 +95,12 @@ function mapBackendRequest(req, eventsById) {
     request_id: req.request_id,
     cid: req.citizen_id,
     eid: req.event_id,
-    city: ev ? ev.city : '',
+    city: req.citizen_location || (ev ? ev.city : ''),
+    district: req.citizen_district || (ev ? ev.district : ''),
+    citizenName: req.citizen_name || '',
     text: req.request_text,
     lang: req.input_language,
+    serviceName: req.assigned_service_name || '',
     type: req.input_type === 'audio' ? 'voice' : 'text',
     files: [],
     word: req.input_type === 'audio' ? 'Voice' : 'Request',
@@ -154,8 +166,8 @@ export function AppProvider({ children }) {
   const [adminDeptId, setAdminDeptId] = useState(() => parseDeptHash());
 
   const [cal, setCal] = useState(() => {
-    const now = new Date();
-    return { y: now.getFullYear(), m: now.getMonth() };
+    const [year, month] = colomboIso().split('-').map(Number);
+    return { y: year, m: month - 1 };
   });
 
   const [toastMsg, setToastMsg] = useState('');
@@ -255,8 +267,8 @@ export function AppProvider({ children }) {
 
   const calGo = useCallback((delta) => {
     if (!delta) {
-      const now = new Date();
-      setCal({ y: now.getFullYear(), m: now.getMonth() });
+      const [year, month] = colomboIso().split('-').map(Number);
+      setCal({ y: year, m: month - 1 });
       return;
     }
     setCal((prev) => {
@@ -430,7 +442,7 @@ export function AppProvider({ children }) {
         const authRes = await supabaseSignInWithPassword({ email, phone, password });
         const token = authRes.access_token;
         if (!token) throw new Error('No access token returned');
-        setAccessToken(token);
+        setAuthTokens(authRes);
 
         let user;
         try {
@@ -489,7 +501,7 @@ export function AppProvider({ children }) {
         return { error: t('Enter your name, district and location.') };
       }
       if (!/^0\d{9}$/.test(ph)) return { error: t('Enter a valid 10-digit mobile number.') };
-      if (password.length !== 8) return { error: t('Password must be exactly 8 characters.') };
+      if (password.length < 8) return { error: t('Password must be at least 8 characters.') };
       if (password !== confirmPassword) return { error: t('Passwords do not match.') };
 
       try {
@@ -508,7 +520,7 @@ export function AppProvider({ children }) {
             message: t('Account created. Check your email to confirm your address, then sign in.'),
           };
         }
-        setAccessToken(token);
+        setAuthTokens(signUpRes);
         const user = await usersApi.registerCitizen(
           {
             ...profile,
@@ -620,12 +632,13 @@ export function AppProvider({ children }) {
       if (apiMode) {
         markPending('startCampaigns', true);
         try {
-          const deadlineIso = `${deadline}T23:59:59Z`;
+          const deadlineIso = `${deadline}T${extra.deadlineTime || '23:59'}:00+05:30`;
           await Promise.all(
             cities.map((city) =>
               adminApi.createEvent({
                 event_name: extra.eventName?.trim() || `${city} Mobile Service`,
                 target_location: city,
+                target_district: districtOfCity(state.districts, city),
                 submission_deadline: deadlineIso,
                 venue: extra.venue?.trim() || null,
               })
@@ -663,7 +676,7 @@ export function AppProvider({ children }) {
       showToast(`Campaign started for ${cities.length} city(ies)`);
       return true;
     },
-    [apiMode, markPending, refreshBackendData, showToast, updateState]
+    [apiMode, markPending, refreshBackendData, showToast, state.districts, updateState]
   );
 
   const closeCampaign = useCallback(
@@ -674,6 +687,24 @@ export function AppProvider({ children }) {
       }));
     },
     [updateState]
+  );
+
+  const deleteEvent = useCallback(
+    async (eventId) => {
+      if (!apiMode) return;
+      const pendingKey = `deleteEvent:${eventId}`;
+      markPending(pendingKey, true);
+      try {
+        await adminApi.deleteEvent(eventId);
+        await refreshBackendData();
+        showToast('Event deleted');
+      } catch (err) {
+        showToast(err.message || 'Failed to delete event');
+      } finally {
+        markPending(pendingKey, false);
+      }
+    },
+    [apiMode, markPending, refreshBackendData, showToast]
   );
 
   const toggleDeptActive = useCallback(
@@ -896,7 +927,7 @@ export function AppProvider({ children }) {
   const addServiceAvailability = useCallback(
     async (slots) => {
       if (!apiMode) return [];
-      const dateKey = String(slots[0]?.start_datetime || '').slice(0, 10);
+      const dateKey = colomboIso(slots[0]?.start_datetime);
       const pendingKey = `availability:${dateKey}`;
       markPending(pendingKey, true);
       try {
@@ -986,30 +1017,54 @@ export function AppProvider({ children }) {
     [updateState]
   );
 
+  const previewCitizenRequest = useCallback(
+    async ({ text, files }) => {
+      if (!apiMode) return null;
+      const audioItem = (files || []).find((f) => f.file && f.type?.startsWith('audio/'));
+      const trimmed = (text || '').trim();
+      if (!trimmed && (!audioItem?.file || audioItem.file.size <= 0)) {
+        showToast('Enter text or attach a non-empty audio file.');
+        return null;
+      }
+      try {
+        const inputType = trimmed && audioItem ? 'multimodal' : audioItem ? 'audio' : 'text';
+        return await citizenApi.previewRequest({
+          message: trimmed || null,
+          audioFile: audioItem ? audioItem.file : null,
+          inputType,
+        });
+      } catch (err) {
+        showToast(err.message || 'Failed to classify request');
+        return null;
+      }
+    },
+    [apiMode, showToast]
+  );
+
   const submitCitizenRequest = useCallback(
-    async ({ citizen, text, files, voiceUsed, eventId }) => {
+    async ({ citizen, text, files, voiceUsed }) => {
       if (apiMode) {
         const audioItem = (files || []).find((f) => f.file && f.type?.startsWith('audio/'));
-        if (!eventId) {
-          showToast('Enter an open campaign Event ID to submit your request.');
-          return null;
-        }
         markPending('citizenRequest', true);
         try {
+          const inputType = text && audioItem ? 'multimodal' : audioItem ? 'audio' : 'text';
           const created = await citizenApi.createRequest({
-            eventId,
-            message: audioItem ? null : text,
+            message: text && !audioItem ? text : text || null,
             audioFile: audioItem ? audioItem.file : null,
+            inputType,
           });
           await refreshBackendData();
           return {
             word: created.input_type === 'audio' ? 'Voice' : 'Request',
-            deptName: deptName(created.assigned_service_id),
+            deptName: created.assigned_service_name || deptName(created.assigned_service_id),
             city: citizen.city || '',
             sent: true,
             request: created,
           };
         } catch (err) {
+          if (err.message?.includes('Gemini service error')) {
+            return { error: err.message };
+          }
           showToast(err.message || 'Failed to submit request');
           return null;
         } finally {
@@ -1110,7 +1165,7 @@ export function AppProvider({ children }) {
         }
         if (newPw) {
           if (curPw !== state.admin.p) return t('Current password is incorrect.');
-          if (newPw.length !== 8) return t('Password must be exactly 8 characters.');
+          if (newPw.length < 8) return t('Password must be at least 8 characters.');
         }
         updateState((prev) => ({
           ...prev,
@@ -1131,7 +1186,7 @@ export function AppProvider({ children }) {
         if (!target) return '';
         if (newPw) {
           if (curPw !== target.p) return t('Current password is incorrect.');
-          if (newPw.length !== 8) return t('Password must be exactly 8 characters.');
+          if (newPw.length < 8) return t('Password must be at least 8 characters.');
         }
         updateState((prev) => ({
           ...prev,
@@ -1158,7 +1213,7 @@ export function AppProvider({ children }) {
       if (!name || !city || !district) return t('Enter your name, city and district.');
       if (newPw) {
         if (curPw !== citizen.p) return t('Current password is incorrect.');
-        if (newPw.length !== 8) return t('Password must be exactly 8 characters.');
+        if (newPw.length < 8) return t('Password must be at least 8 characters.');
       }
       updateState((prev) => {
         const res = ensureCityInDistrict(prev.districts, district, city);
@@ -1200,7 +1255,7 @@ export function AppProvider({ children }) {
       ) {
         return { error: t('That mobile number is already registered.') };
       }
-      if (password.length !== 8) return { error: t('Password must be exactly 8 characters.') };
+      if (password.length < 8) return { error: t('Password must be at least 8 characters.') };
       if (password !== confirmPassword) return { error: t('Passwords do not match.') };
 
       let newCitizen = null;
@@ -1273,6 +1328,7 @@ export function AppProvider({ children }) {
     genPwd,
     startCampaigns,
     closeCampaign,
+    deleteEvent,
     toggleDeptActive,
     removeDept,
     saveDept,
@@ -1288,6 +1344,7 @@ export function AppProvider({ children }) {
     markAnnouncementRead,
     setRequestStatus,
     toggleUnavailableDay,
+    previewCitizenRequest,
     submitCitizenRequest,
     deleteCitizenRequest,
     submitFeedback,

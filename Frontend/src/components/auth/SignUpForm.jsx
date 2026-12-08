@@ -13,6 +13,8 @@ export default function SignUpForm() {
   const [preferredLanguage, setPreferredLanguage] = useState('en');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(false);
@@ -120,25 +122,43 @@ export default function SignUpForm() {
         <option value="ta">Tamil</option>
       </select>
 
-      <label htmlFor="su_pw">{t('Password (8 characters)')}</label>
+      <label htmlFor="su_pw">{t('Password (8 or more characters)')}</label>
       <input
         id="su_pw"
-        type="password"
-        maxLength={8}
+        type={showPassword ? 'text' : 'password'}
+        minLength={8}
         required
         value={password}
         onChange={(e) => setPassword(e.target.value)}
       />
+      <button
+        type="button"
+        className="lk"
+        onClick={() => setShowPassword((visible) => !visible)}
+        aria-controls="su_pw"
+        aria-label={t(showPassword ? 'Hide password' : 'Show password')}
+      >
+        {t(showPassword ? 'Hide password' : 'Show password')}
+      </button>
 
       <label htmlFor="su_pw2">{t('Confirm password')}</label>
       <input
         id="su_pw2"
-        type="password"
-        maxLength={8}
+        type={showConfirmPassword ? 'text' : 'password'}
+        minLength={8}
         required
         value={confirmPassword}
         onChange={(e) => setConfirmPassword(e.target.value)}
       />
+      <button
+        type="button"
+        className="lk"
+        onClick={() => setShowConfirmPassword((visible) => !visible)}
+        aria-controls="su_pw2"
+        aria-label={t(showConfirmPassword ? 'Hide password' : 'Show password')}
+      >
+        {t(showConfirmPassword ? 'Hide password' : 'Show password')}
+      </button>
 
       <div className="err" id="err" role="alert">
         {error}

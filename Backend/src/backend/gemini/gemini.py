@@ -68,12 +68,12 @@ YOUR TASK:
 5. Identify the single most relevant government service
    for the citizen's requirement.
 
-6. Select the service using its EXACT service_id from
+6. Select the service using its EXACT service_name from
    the available service list.
-   Never invent or modify a service ID.
+   Never invent or modify a service name.
 
 7. If none of the available services is suitable,
-   return null for service_id.
+   return null for service_name.
 
 8. Provide a short reason explaining the service selection.
    Base it only on the citizen's actual request.
@@ -90,6 +90,8 @@ IMPORTANT:
 The input type is authoritative and was determined by the backend.
 Do not change it.
 
+Use third-person, neutral wording in any generated text. Do not use
+first-person pronouns such as "I", "me", "my", or "we".
 Do not include Markdown, code fences, or explanations outside
 the structured response.
 """
@@ -127,9 +129,13 @@ async def generate_event_announcement(
     prompt = f"""
 Write a concise public announcement for citizens about this mobile service event.
 Use only the supplied details. Do not invent dates, services, locations, or
-other facts. Write the announcement entirely in the requested language.
-Include the event name, location, event date/time, venue when provided, and
-the citizen submission deadline when relevant.
+other facts. Write the announcement entirely in the requested language using
+neutral, third-person wording. Do not use first-person pronouns.
+
+If announcement_stage is "event_created", announce that the event has been
+created, include the location and submission deadline, and do not imply that
+the schedule is confirmed. If announcement_stage is "event_confirmed", include
+the confirmed event date/time and venue when provided.
 
 REQUESTED LANGUAGE: {language}
 
@@ -164,7 +170,9 @@ Summarize the citizen requests received by the government service
 "{service_name}". Use every request in the supplied list. Describe the overall
 demand and list recurring request topics from most common to least common.
 Do not invent counts, services, locations, or facts. Do not include personal
-information. Write the overview and topics in English.
+information. Write the overview and topics in English using neutral,
+third-person narrative. Do not use first-person pronouns such as "I", "me",
+"my", or "we".
 
 REQUESTS:
 {json.dumps(requests, ensure_ascii=False)}

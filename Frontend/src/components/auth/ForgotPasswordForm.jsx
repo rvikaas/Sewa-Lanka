@@ -9,6 +9,8 @@ export default function ForgotPasswordForm({ onBack }) {
   const [otpInput, setOtpInput] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState('');
 
   const handleSendOtp = (e) => {
@@ -32,8 +34,8 @@ export default function ForgotPasswordForm({ onBack }) {
       setError(t('Incorrect OTP code.'));
       return;
     }
-    if (newPassword.length !== 8) {
-      setError(t('Password must be exactly 8 characters.'));
+    if (newPassword.length < 8) {
+      setError(t('Password must be at least 8 characters.'));
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -87,24 +89,42 @@ export default function ForgotPasswordForm({ onBack }) {
         value={otpInput}
         onChange={(e) => setOtpInput(e.target.value)}
       />
-      <label htmlFor="fp_n">{t('New password (8 characters)')}</label>
+      <label htmlFor="fp_n">{t('New password (8 or more characters)')}</label>
       <input
         id="fp_n"
-        type="password"
-        maxLength={8}
+        type={showPassword ? 'text' : 'password'}
+        minLength={8}
         required
         value={newPassword}
         onChange={(e) => setNewPassword(e.target.value)}
       />
+      <button
+        type="button"
+        className="lk"
+        onClick={() => setShowPassword((visible) => !visible)}
+        aria-controls="fp_n"
+        aria-label={t(showPassword ? 'Hide password' : 'Show password')}
+      >
+        {t(showPassword ? 'Hide password' : 'Show password')}
+      </button>
       <label htmlFor="fp_n2">{t('Confirm password')}</label>
       <input
         id="fp_n2"
-        type="password"
-        maxLength={8}
+        type={showConfirmPassword ? 'text' : 'password'}
+        minLength={8}
         required
         value={confirmPassword}
         onChange={(e) => setConfirmPassword(e.target.value)}
       />
+      <button
+        type="button"
+        className="lk"
+        onClick={() => setShowConfirmPassword((visible) => !visible)}
+        aria-controls="fp_n2"
+        aria-label={t(showConfirmPassword ? 'Hide password' : 'Show password')}
+      >
+        {t(showConfirmPassword ? 'Hide password' : 'Show password')}
+      </button>
       <div className="err" id="err" role="alert">
         {error}
       </div>

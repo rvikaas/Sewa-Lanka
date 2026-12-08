@@ -25,8 +25,8 @@ class CitizenRequest(Base):
 
     event_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
-        ForeignKey("mobile_events.event_id", ondelete="CASCADE"),
-        nullable=False,
+        ForeignKey("mobile_events.event_id", ondelete="SET NULL"),
+        nullable=True,
     )
 
     citizen_id: Mapped[uuid.UUID] = mapped_column(

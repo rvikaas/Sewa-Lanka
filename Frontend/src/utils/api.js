@@ -3,6 +3,8 @@ const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL || '').replace(/\/+$/, '
 const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
 
 const TOKEN_KEY = 'gr_access_token';
+const REFRESH_TOKEN_KEY = 'gr_refresh_token';
+let refreshInFlight = null;
 
 export function getAccessToken() {
   try {
@@ -15,9 +17,32 @@ export function getAccessToken() {
 export function setAccessToken(token) {
   try {
     if (token) sessionStorage.setItem(TOKEN_KEY, token);
-    else sessionStorage.removeItem(TOKEN_KEY);
+    else {
+      sessionStorage.removeItem(TOKEN_KEY);
+      sessionStorage.removeItem(REFRESH_TOKEN_KEY);
+    }
   } catch {
     // ignore
+  }
+}
+
+function getRefreshToken() {
+  try {
+    return sessionStorage.getItem(REFRESH_TOKEN_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+export function setAuthTokens(authData) {
+  const session = authData?.session || authData;
+  if (session?.access_token) setAccessToken(session.access_token);
+  if (session?.refresh_token) {
+    try {
+      sessionStorage.setItem(REFRESH_TOKEN_KEY, session.refresh_token);
+    } catch {
+      // ignore
+    }
   }
 }
 
@@ -36,8 +61,45 @@ async function parseResponse(res) {
   }
 }
 
-async function apiRequest(path, options = {}) {
-  const token = options.token ?? getAccessToken();
+async function refreshSupabaseAccessToken() {
+  const refreshToken = getRefreshToken();
+  if (!refreshToken) {
+    throw new Error('Your session has expired. Please sign in again.');
+  }
+
+  if (!refreshInFlight) {
+    refreshInFlight = (async () => {
+      const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
+        method: 'POST',
+        headers: {
+          apikey: SUPABASE_ANON_KEY,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ refresh_token: refreshToken }),
+      });
+      const data = await parseResponse(res);
+      if (!res.ok) {
+        setAccessToken('');
+        const message = data?.error_description || data?.msg || data?.message || 'Session refresh failed';
+        throw new Error(message);
+      }
+      if (!data?.access_token) {
+        setAccessToken('');
+        throw new Error('Supabase did not return a refreshed access token.');
+      }
+      setAuthTokens(data);
+      return data.access_token;
+    })().finally(() => {
+      refreshInFlight = null;
+    });
+  }
+
+  return refreshInFlight;
+}
+
+async function apiRequest(path, options = {}, canRefresh = true) {
+  const { token: requestedToken, ...requestOptions } = options;
+  const token = requestedToken ?? getAccessToken();
   const headers = new Headers(options.headers || {});
   if (token) {
     headers.set('Authorization', `Bearer ${token}`);
@@ -48,9 +110,14 @@ async function apiRequest(path, options = {}) {
   }
 
   const res = await fetch(`${API_BASE}${path}`, {
-    ...options,
+    ...requestOptions,
     headers,
   });
+
+  if (res.status === 401 && canRefresh && token && getRefreshToken()) {
+    const refreshedToken = await refreshSupabaseAccessToken();
+    return apiRequest(path, { ...requestOptions, headers: options.headers, token: refreshedToken }, false);
+  }
 
   const data = await parseResponse(res);
   if (!res.ok) {
@@ -101,12 +168,12 @@ export async function supabaseSignUp({ email, phone, password, data }) {
     },
     body: JSON.stringify(body),
   });
-  const data = await parseResponse(res);
+  const responseData = await parseResponse(res);
   if (!res.ok) {
-    const msg = data?.error_description || data?.msg || data?.message || 'Sign up failed';
+    const msg = responseData?.error_description || responseData?.msg || responseData?.message || 'Sign up failed';
     throw new Error(msg);
   }
-  return data;
+  return responseData;
 }
 
 export async function supabaseUpdatePassword({ password, token = getAccessToken() }) {
@@ -151,20 +218,35 @@ export const usersApi = {
 /* ---- Backend Citizen API ---- */
 
 export const citizenApi = {
+  previewRequest({ message, audioFile, inputType }) {
+    const form = new FormData();
+    if (audioFile) {
+      form.append('audio', audioFile, audioFile.name || 'voice-note');
+    }
+    if (message) {
+      form.append('message', message);
+    }
+    if (inputType) form.append('input_type', inputType);
+    return apiRequest('/api/citizen/request/preview', {
+      method: 'POST',
+      body: form,
+    });
+  },
   getRequests() {
     return apiRequest('/api/citizen/request');
   },
   getRequest(requestId) {
     return apiRequest(`/api/citizen/request/${requestId}`);
   },
-  createRequest({ eventId, message, audioFile }) {
+  createRequest({ message, audioFile, inputType }) {
     const form = new FormData();
-    form.append('event_id', eventId);
     if (audioFile) {
       form.append('audio', audioFile, audioFile.name || 'voice-note.webm');
-    } else if (message) {
+    }
+    if (message) {
       form.append('message', message);
     }
+    if (inputType) form.append('input_type', inputType);
     return apiRequest('/api/citizen/request', {
       method: 'POST',
       body: form,
@@ -209,6 +291,11 @@ export const adminApi = {
   getEvent(eventId) {
     return apiRequest(`/api/admin/events/${eventId}`);
   },
+  deleteEvent(eventId) {
+    return apiRequest(`/api/admin/events/${eventId}`, {
+      method: 'DELETE',
+    });
+  },
   getRequests() {
     return apiRequest('/api/admin/requests');
   },
@@ -232,11 +319,13 @@ export const serviceApi = {
   getEvents() {
     return apiRequest('/api/service/events');
   },
-  getRequests() {
-    return apiRequest('/api/service/requests');
+  getRequests(district) {
+    const query = district ? `?district=${encodeURIComponent(district)}` : '';
+    return apiRequest(`/api/service/requests${query}`);
   },
-  summarizeRequests() {
-    return apiRequest('/api/service/requests/summary', {
+  summarizeRequests(district) {
+    const query = district ? `?district=${encodeURIComponent(district)}` : '';
+    return apiRequest(`/api/service/requests/summary${query}`, {
       method: 'POST',
     });
   },

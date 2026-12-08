@@ -20,8 +20,8 @@ export default function CitizenPortal({ citizen }) {
 
   return (
     <SidebarShell
-      title="Government of Sri Lanka"
-      subtitle="GovReach – Citizen portal"
+      title="SewaLanka - Government of Sri Lanka"
+      subtitle="SewaLanka – Citizen portal"
       navItems={CITIZEN_NAV}
       activeTab={tabU}
       onTabChange={setTabU}
