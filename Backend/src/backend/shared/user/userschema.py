@@ -11,4 +11,5 @@ class UserRead(BaseSchema):
     phone: str | None = None
     preferred_language: str | None = None
     location: str | None = None
+    district: str | None = None
     is_active: bool| None = None

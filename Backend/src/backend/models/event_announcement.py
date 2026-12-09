@@ -27,6 +27,11 @@ class EventAnnouncement(Base):
         nullable=False,
     )
 
+    citizen_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="CASCADE"),
+    )
+
     announcement_type: Mapped[str] = mapped_column(
         Text, nullable=False
     )
@@ -46,6 +51,16 @@ class EventAnnouncement(Base):
         DateTime(timezone=True)
     )
 
+    read_at: Mapped[DateTime | None] = mapped_column(
+        DateTime(timezone=True)
+    )
+
     __table_args__ = (
         Index("ix_event_announcements_event_id", "event_id"),
+        Index(
+            "ix_event_announcements_citizen_event",
+            "citizen_id",
+            "event_id",
+            "status",
+        ),
     )

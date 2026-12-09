@@ -1,15 +1,42 @@
 import os
 import json
 
+from dotenv import load_dotenv
 from google import genai
 from google.genai import types
 
-from gemini.llm_schema import RequestClassification
+from gemini.llm_schema import (
+    EventAnnouncementContent,
+    RequestClassification,
+    ServiceRequestSummaryContent,
+)
 
+load_dotenv()
 
 client = genai.Client(
     api_key=os.getenv("GEMINI_API_KEY")
 )
+
+DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
+MAX_INLINE_AUDIO_BYTES = 20 * 1024 * 1024
+
+
+class GeminiAudioMimeTypeError(ValueError):
+    pass
+
+
+class GeminiAudioPayloadError(ValueError):
+    pass
+
+
+def _normalize_audio_mime_type(mime_type: str | None) -> str:
+    if mime_type is None:
+        raise GeminiAudioMimeTypeError("mime_type is required when audio_bytes is provided")
+
+    normalized = mime_type.split(";", 1)[0].strip().lower()
+    if not normalized:
+        raise GeminiAudioMimeTypeError("mime_type is required when audio_bytes is provided")
+    return normalized
 
 
 async def classify_request(
@@ -19,73 +46,27 @@ async def classify_request(
     input_type: str,
     services: list[dict]
 ) -> RequestClassification:
+    if audio_bytes is not None:
+        normalized_mime_type = _normalize_audio_mime_type(mime_type)
+        if len(audio_bytes) > MAX_INLINE_AUDIO_BYTES:
+            raise GeminiAudioPayloadError("Audio payload exceeds the 20 MB inline limit")
+
+    system_instruction = """
+You are an AI assistant for a Sri Lankan government service platform.
+The citizen may communicate in Sinhala, Tamil, English, or mixed languages.
+Understand the request accurately, preserve original text or accurately
+transcribe audio, and identify the single most relevant available service.
+Do not invent missing details, translate text, change factual information,
+or return a service name outside the supplied list. Use third-person,
+neutral wording and never use first-person pronouns.
+"""
 
     prompt = f"""
-You are an AI assistant responsible for understanding and
-classifying citizen requests for a government service platform
-in Sri Lanka.
-
-The citizen may communicate in ANY language.
-
-YOUR TASK:
-
-1. Understand the citizen's issue or requirement accurately.
-
-2. Identify the language used by the citizen.
-   Return its ISO 639-1 language code where available:
-   - Sinhala: si
-   - Tamil: ta
-   - English: en
-   - Mixed languages: mul
-   - Unknown: und
-
-3. Return the input type exactly as provided:
-   {input_type}
-
-4. Extract the citizen's request accurately.
-
-   STRICT ACCURACY INSTRUCTIONS:
-   - For text input, preserve the original message without rewriting,
-     translating, summarizing, or correcting it.
-   - For audio input, provide an accurate transcription in the
-     original language.
-   - Do not translate the request into another language.
-   - Do not add information that the citizen did not provide.
-   - Do not assume or invent missing information.
-   - Do not change names, dates, locations, numbers, quantities,
-     measurements, addresses, or other factual details.
-   - Preserve important details, including negations and conditions.
-   - Do not omit any meaningful information.
-   - If an audio portion is unclear, mark it as [inaudible]
-     instead of guessing what was said.
-
-5. Identify the single most relevant government service
-   for the citizen's requirement.
-
-6. Select the service using its EXACT service_id from
-   the available service list.
-   Never invent or modify a service ID.
-
-7. If none of the available services is suitable,
-   return null for service_id.
-
-8. Provide a short reason explaining the service selection.
-   Base it only on the citizen's actual request.
-
-AVAILABLE GOVERNMENT SERVICES:
-
+Input type: {input_type}
+Available government services:
 {json.dumps(services, ensure_ascii=False)}
-
-CITIZEN TEXT:
-
+Citizen text:
 {message if message is not None else "No text supplied. Analyze the attached audio."}
-
-IMPORTANT:
-The input type is authoritative and was determined by the backend.
-Do not change it.
-
-Do not include Markdown, code fences, or explanations outside
-the structured response.
 """
 
     contents = [prompt]
@@ -94,14 +75,15 @@ the structured response.
         contents.append(
             types.Part.from_bytes(
                 data=audio_bytes,
-                mime_type=mime_type
+                mime_type=normalized_mime_type
             )
         )
 
     response = await client.aio.models.generate_content(
-        model=os.getenv("GEMINI_MODEL", "gemini-4-hydrogen"),
+        model=os.getenv("GEMINI_MODEL", DEFAULT_GEMINI_MODEL),
         contents=contents,
         config=types.GenerateContentConfig(
+            system_instruction=system_instruction,
             response_mime_type="application/json",
             response_schema=RequestClassification,
             temperature=0
@@ -112,3 +94,76 @@ the structured response.
         raise ValueError("Gemini returned an invalid response")
 
     return RequestClassification.model_validate(response.parsed)
+
+
+async def generate_event_announcement(
+    event_details: dict,
+    language: str
+) -> EventAnnouncementContent:
+    system_instruction = """
+Write concise public announcements for citizens. Use only supplied facts.
+Do not invent dates, services, locations, or schedules. Write entirely in
+the requested language with neutral, third-person wording. Do not use
+first-person pronouns.
+"""
+
+    prompt = f"""
+Requested language: {language}
+Announcement stage rules:
+- event_created: announce the event creation and include the location and
+  submission deadline; do not imply that the schedule is confirmed.
+- event_confirmed: include the confirmed date, time, and venue when supplied.
+
+Event details:
+{json.dumps(event_details, ensure_ascii=False, default=str)}
+"""
+
+    response = await client.aio.models.generate_content(
+        model=os.getenv("GEMINI_MODEL", DEFAULT_GEMINI_MODEL),
+        contents=[prompt],
+        config=types.GenerateContentConfig(
+            system_instruction=system_instruction,
+            response_mime_type="application/json",
+            response_schema=EventAnnouncementContent,
+            temperature=0
+        )
+    )
+
+    if response.parsed is None:
+        raise ValueError("Gemini returned an invalid announcement")
+
+    return EventAnnouncementContent.model_validate(response.parsed)
+
+
+async def summarize_service_requests(
+    service_name: str,
+    requests: list[dict[str, str]]
+) -> ServiceRequestSummaryContent:
+    system_instruction = """
+Summarize citizen requests for one government service. Use every supplied
+request, do not invent facts or personal details, and write the overview and
+topics in English. Use neutral, third-person narrative and do not use
+first-person pronouns.
+"""
+
+    prompt = f"""
+Service: {service_name}
+Requests:
+{json.dumps(requests, ensure_ascii=False)}
+"""
+
+    response = await client.aio.models.generate_content(
+        model=os.getenv("GEMINI_MODEL", DEFAULT_GEMINI_MODEL),
+        contents=[prompt],
+        config=types.GenerateContentConfig(
+            system_instruction=system_instruction,
+            response_mime_type="application/json",
+            response_schema=ServiceRequestSummaryContent,
+            temperature=0
+        )
+    )
+
+    if response.parsed is None:
+        raise ValueError("Gemini returned an invalid request summary")
+
+    return ServiceRequestSummaryContent.model_validate(response.parsed)

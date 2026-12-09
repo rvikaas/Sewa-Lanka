@@ -1,10 +1,9 @@
 from uuid import UUID
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timezone
 from pydantic import Field, field_validator, model_validator
 
 from shared.schemas.base import BaseSchema
 from shared.schemas.schema import EventStatus
-
 
 
 # -------------------------
@@ -14,35 +13,18 @@ from shared.schemas.schema import EventStatus
 class MobileEventCreate(BaseSchema):
     event_name: str = Field(min_length=3, max_length=200)
     target_location: str = Field(min_length=2, max_length=255)
+    target_district: str = Field(min_length=2, max_length=100)
     submission_deadline: datetime
-    start_datetime: datetime
-    end_datetime: datetime | None = None
     venue: str | None = None
-    status: EventStatus = EventStatus.DRAFT
 
-    @field_validator(
-        "submission_deadline",
-        "start_datetime",
-        "end_datetime"
-    )
+    @field_validator("submission_deadline")
     @classmethod
     def validate_timezone(cls, value):
-        if value is not None and value.utcoffset() is None:
+        if value.utcoffset() is None:
             raise ValueError("Datetime values must include a timezone")
+        if value.astimezone(timezone.utc) <= datetime.now(timezone.utc):
+            raise ValueError("Submission deadline must be in the future")
         return value
-
-    @model_validator(mode="after")
-    def validate_event_dates(self):
-        if self.submission_deadline >= self.start_datetime:
-            raise ValueError("Submission deadline must be before event start")
-
-        if (
-            self.end_datetime is not None
-            and self.end_datetime <= self.start_datetime
-        ):
-            raise ValueError("Event end must be after event start")
-
-        return self
 
 
 class MobileEventUpdate(BaseSchema):
@@ -94,23 +76,17 @@ class CitizenRequestAssignment(BaseSchema):
     assigned_service_id: UUID
 
 
-# -------------------------
-# Announcements
-# -------------------------
+class AdminAvailabilityRead(BaseSchema):
+    availability_id: UUID
+    service_id: UUID
+    service_name: str
+    start_datetime: datetime
+    end_datetime: datetime
+    availability_status: str
 
-class AnnouncementCreate(BaseSchema):
-    title: str = Field(min_length=3, max_length=200)
-    content: str = Field(min_length=10, max_length=5000)
-    event_id: UUID | None = None
 
-
-class AnnouncementUpdate(BaseSchema):
-    title: str | None = Field(default=None, min_length=3, max_length=200)
-    content: str | None = Field(default=None, min_length=10, max_length=5000)
-    event_id: UUID | None = None
-
-    @model_validator(mode="after")
-    def check_update_fields(self):
-        if not self.model_fields_set:
-            raise ValueError("At least one field must be provided")
-        return self
+class AdminServiceSummaryRead(BaseSchema):
+    service_id: UUID
+    service_name: str
+    is_active: bool
+    event_ids: list[UUID]
