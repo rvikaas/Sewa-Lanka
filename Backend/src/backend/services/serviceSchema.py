@@ -12,7 +12,7 @@ from shared.schemas.schema import (
 
 
 class ServiceRequestStatusUpdate(BaseSchema):
-    status: RequestStatus
+    status: Literal["in_progress", "completed"]
 
 
 class ServiceProfileUpdate(BaseSchema):

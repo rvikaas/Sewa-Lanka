@@ -1,6 +1,5 @@
 import React from 'react';
 import { useApp } from '../../context/AppContext';
-import { fmt, statusChipClass } from '../../utils/helpers';
 import PageHeader from '../common/PageHeader';
 
 export default function CitizenRequests({ citizen }) {
@@ -23,14 +22,12 @@ export default function CitizenRequests({ citizen }) {
                 <th>{t('Problem')}</th>
                 <th>{t('City')}</th>
                 <th>{t('Department')}</th>
-                <th>{t('Status')}</th>
                 {apiMode && <th />}
               </tr>
             </thead>
             <tbody>
               {myReqs.length ? (
                 myReqs.map((r) => {
-                  const ev = state.events.find((x) => x.id === r.eid);
                   const audioFiles = (r.files || []).filter((file) =>
                     file.type?.startsWith('audio/')
                   );
@@ -50,21 +47,6 @@ export default function CitizenRequests({ citizen }) {
                       </td>
                       <td>{r.city}</td>
                       <td>{r.serviceName || deptName(r.deptId)}</td>
-                      <td>
-                        <span className={`chip ${statusChipClass(r.status)}`}>{t(r.status)}</span>
-                        <br />
-                        <small style={{ color: 'var(--mut)' }}>
-                          {r.status === 'Pending'
-                            ? t(
-                                r.sent
-                                  ? 'Sent to department'
-                                  : 'Waiting for your city to be selected'
-                              )
-                            : ev
-                            ? fmt(ev.date)
-                            : ''}
-                        </small>
-                      </td>
                       {apiMode && (
                         <td>
                           <button
@@ -82,7 +64,7 @@ export default function CitizenRequests({ citizen }) {
                 })
               ) : (
                 <tr>
-                  <td colSpan={apiMode ? 6 : 5} className="empty">
+                  <td colSpan={apiMode ? 5 : 4} className="empty">
                     {t('You have not sent a request yet. Start in Chat.')}
                   </td>
                 </tr>

@@ -88,6 +88,24 @@ class ServiceService:
         ]
 
     @staticmethod
+    async def update_request_status(
+        db: AsyncSession,
+        user_id: UUID,
+        request_id: UUID,
+        request_status: str,
+    ):
+        service = await ServiceService._get_service(db, user_id)
+        request = await ServiceRepository.update_request_status(
+            db, service.service_id, request_id, request_status
+        )
+        if request is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Citizen request not found",
+            )
+        return CitizenRequestRead.model_validate(request)
+
+    @staticmethod
     def _service_event_read(
         event: MobileEvent,
         confirmation_status: str
@@ -154,29 +172,28 @@ class ServiceService:
             )
         except Exception as exc:
             logger.exception(
-                "Gemini request summary failed for service %s",
-                service.service_id
+                f"Something went wrong with the AI summary request. Please try again later."
+                    
             )
             if isinstance(exc, APIError):
                 if exc.code in {401, 403}:
                     detail = (
-                        "Gemini authentication failed. Verify GEMINI_API_KEY "
-                        "and inspect the backend logs."
+                        f"Something went wrong with the AI summary request. Please try again later."
+                                           
                     )
                 elif exc.code == 429:
                     detail = (
-                        "Gemini quota or rate limit exceeded. Inspect the "
-                        "backend logs."
+                         f"Something went wrong with the AI summary request. Please try again later."
+                                            
                     )
                 elif exc.code == 404:
                     detail = (
-                        "Gemini model was not found. Verify GEMINI_MODEL and "
-                        "inspect the backend logs."
+                        f"Something went wrong with the AI summary request. Please try again later."
                     )
+                    
                 else:
                     detail = (
-                        f"Gemini rejected the summary request "
-                        f"(provider status {exc.code}). Inspect the backend logs."
+                        f"Something went wrong with the AI summary request. Please try again later."
                     )
             else:
                 detail = (

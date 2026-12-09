@@ -13,6 +13,7 @@ from services.serviceSchema import (
     ServiceEventRead,
     ServiceProfileRead,
     ServiceProfileUpdate,
+    ServiceRequestStatusUpdate,
     ServiceRequestSummaryRead,
 )
 from services.service_service import ServiceService
@@ -47,6 +48,21 @@ async def get_requests(
     user: User = Depends(require_roles(UserRole.SERVICE_OFFICER))
 ):
     return await ServiceService.get_requests(db, user.id, district)
+
+
+@service_router.patch(
+    "/requests/{request_id}/status",
+    response_model=CitizenRequestRead,
+)
+async def update_request_status(
+    request_id: UUID,
+    data: ServiceRequestStatusUpdate,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_roles(UserRole.SERVICE_OFFICER)),
+):
+    return await ServiceService.update_request_status(
+        db, user.id, request_id, data.status
+    )
 
 
 @service_router.post(

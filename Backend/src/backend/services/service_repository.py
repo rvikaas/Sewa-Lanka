@@ -102,6 +102,39 @@ class ServiceRepository:
         return result.all()
 
     @staticmethod
+    async def update_request_status(
+        db: AsyncSession,
+        service_id: UUID,
+        request_id: UUID,
+        request_status: str,
+    ):
+        result = await db.execute(
+            select(CitizenRequest)
+            .where(
+                CitizenRequest.request_id == request_id,
+                CitizenRequest.assigned_service_id == service_id,
+            )
+            .with_for_update()
+        )
+        request = result.scalar_one_or_none()
+        if request is None:
+            return None
+
+        try:
+            request.status = request_status
+            request.completed_at = (
+                datetime.now(timezone.utc)
+                if request_status == "completed"
+                else None
+            )
+            await db.commit()
+            await db.refresh(request)
+            return request
+        except SQLAlchemyError:
+            await db.rollback()
+            raise
+
+    @staticmethod
     async def get_citizens_in_location(
         db: AsyncSession,
         district: str,
