@@ -157,7 +157,7 @@ export default function CampaignLocation() {
                     <td>{c.city}</td>
                     <td>{c.district}</td>
                     <td>{c.deadline ? fmt(c.deadline) : '\u2013'}</td>
-                    <td>{state.citizens.filter((x) => x.city === c.city).length}</td>
+                    <td>{apiMode ? '\u2013' : state.citizens.filter((x) => x.city === c.city).length}</td>
                     <td>{state.reqs.filter((r) => r.city === c.city).length}</td>
                     <td>
                       {apiMode ? (

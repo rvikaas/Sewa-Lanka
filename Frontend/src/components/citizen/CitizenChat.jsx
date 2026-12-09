@@ -27,7 +27,6 @@ export default function CitizenChat({ citizen }) {
 
   const msgsRef = useRef(null);
   const mrRef = useRef(null);
-  const recRef = useRef(null);
   const chunksRef = useRef([]);
   const voiceUsedRef = useRef(false);
   const stopRecordingRef = useRef(null);
@@ -35,12 +34,7 @@ export default function CitizenChat({ citizen }) {
   const baseMessages = useMemo(() => {
     if (apiMode) {
       const anns = backendData.announcements || [];
-      const base = [
-        {
-          f: 'ai',
-          t: t('Describe your request in text or record a voice note.'),
-        },
-      ];
+      const base = [];
       anns.forEach((a) => base.push({ f: 'ai', t: a.content }));
       return base;
     }
@@ -71,14 +65,6 @@ export default function CitizenChat({ citizen }) {
   const handleSend = async () => {
     if (sending) return;
     msgsRef.current?.querySelectorAll('audio').forEach((audio) => audio.pause());
-
-    if (recRef.current) {
-      try {
-        recRef.current.stop();
-      } catch {
-        recRef.current = null;
-      }
-    }
 
     let files = pend;
     if (mrRef.current) {
@@ -143,12 +129,7 @@ export default function CitizenChat({ citizen }) {
   };
 
   const handleMic = () => {
-    if (mrRef.current || recRef.current) {
-      try {
-        recRef.current && recRef.current.stop();
-      } catch {
-        // ignore
-      }
+    if (mrRef.current) {
       if (mrRef.current && mrRef.current.state !== 'inactive') {
         mrRef.current.stop();
       }
@@ -215,26 +196,6 @@ export default function CitizenChat({ citizen }) {
           stopRecordingRef.current = null;
         };
 
-        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-        if (SR) {
-          const rec = new SR();
-          recRef.current = rec;
-          rec.lang = { si: 'si-LK', ta: 'ta-LK', en: 'en-US' }[citizen.lang || lang];
-          rec.interimResults = true;
-          rec.continuous = true;
-          rec.onresult = (e) => {
-            setText([...e.results].map((r) => r[0].transcript).join(' '));
-          };
-          rec.onend = () => {
-            recRef.current = null;
-          };
-          try {
-            rec.start();
-          } catch {
-            recRef.current = null;
-          }
-        }
-
         voiceUsedRef.current = true;
         mr.start();
         setRecording(true);
@@ -295,15 +256,19 @@ export default function CitizenChat({ citizen }) {
 
         {classificationPreview && (
           <div className="panel" style={{ marginBottom: '10px' }}>
-            <b>{t('Classification preview')}</b>
             <p style={{ margin: '6px 0' }}>
-              {t('Transcript')}: {classificationPreview.request_text || '-'}
+              {t('Request - ')}: {classificationPreview.request_text || '-'}
             </p>
             <p style={{ margin: '6px 0' }}>
-              {t('Detected language')}: {t(classificationPreview.input_language === 'si' ? 'Sinhala' : classificationPreview.input_language === 'ta' ? 'Tamil' : classificationPreview.input_language === 'en' ? 'English' : classificationPreview.input_language || 'Other')}
+              {t('Language - ')}: {t(classificationPreview.input_language === 'si' ? 'Sinhala' : classificationPreview.input_language === 'ta' ? 'Tamil' : classificationPreview.input_language === 'en' ? 'English' : classificationPreview.input_language || 'Other')}
             </p>
             <p style={{ margin: '6px 0' }}>
-              {t('Matched service')}: {classificationPreview.service_name || t('No matching service')}
+              {t('Public Service Assigned')}: {classificationPreview.service_name || t('No matching service')}
+            </p>
+            <p style={{ margin: '6px 0' }}>
+              {t('Your request has been submitted successfully.')}
+              {t('Please visit the ')}{classificationPreview.service_name} {t('Service Stall to receive the services you requested.')}
+              {t('Please check your notifications regularly for event updates.')}
             </p>
             {pend.filter((f) => f.type.startsWith('audio/')).map((f, idx) => (
               <audio key={idx} src={f.url} controls style={{ display: 'block', width: '100%', marginTop: '6px' }} />

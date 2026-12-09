@@ -4,7 +4,7 @@ import { fmt } from '../../utils/helpers';
 import PageHeader from '../common/PageHeader';
 
 export default function DeptOverview({ dept, mineReqs, deptEvents, onSummarize }) {
-  const { confirmParticipation, t } = useApp();
+  const { apiMode, confirmParticipation, t } = useApp();
 
   const stats = [
     [mineReqs.length, 'requests received'],
@@ -13,10 +13,16 @@ export default function DeptOverview({ dept, mineReqs, deptEvents, onSummarize }
     [mineReqs.filter((r) => r.status === 'Completed').length, 'completed'],
   ];
 
-  const invitations = deptEvents.filter(
-    (e) => e.by !== dept.id && e.depts.find((x) => x.id === dept.id)?.confirm === 'Invited'
+  const invitations = deptEvents.filter((e) =>
+    apiMode
+      ? e.backendStatus === 'draft' &&
+        e.schedulingStatus === 'awaiting_service_confirmation' &&
+        e.serviceConfirmationStatus === 'pending'
+      : e.by !== dept.id && e.depts.find((x) => x.id === dept.id)?.confirm === 'Invited'
   );
-  const upcoming = deptEvents.filter((e) => e.status !== 'Completed');
+  const upcoming = deptEvents.filter(
+    (e) => !['Completed', 'Cancelled'].includes(e.status)
+  );
   return (
     <>
       <PageHeader title="Overview" subtitle={`${dept.name}: demand and planned events.`} />

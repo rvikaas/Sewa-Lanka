@@ -990,16 +990,6 @@ export function AppProvider({ children }) {
     [apiMode, markPending, showToast]
   );
 
-  const setRequestStatus = useCallback(
-    (rid, status) => {
-      updateState((prev) => ({
-        ...prev,
-        reqs: prev.reqs.map((r) => (r.id === rid ? { ...r, status } : r)),
-      }));
-    },
-    [updateState]
-  );
-
   const toggleUnavailableDay = useCallback(
     (deptId, dateStr) => {
       updateState((prev) => ({
@@ -1155,7 +1145,7 @@ export function AppProvider({ children }) {
   );
 
   const saveProfile = useCallback(
-    (kind, payload) => {
+    async (kind, payload) => {
       const { curPw, newPw } = payload;
       if (kind === 'a') {
         const u = payload.u.trim();
@@ -1211,6 +1201,24 @@ export function AppProvider({ children }) {
       const city = payload.city.trim();
       const district = payload.district.trim();
       if (!name || !city || !district) return t('Enter your name, city and district.');
+
+      if (apiMode) {
+        try {
+          const updatedUser = await usersApi.updateMe({
+            full_name: name,
+            location: city,
+            district,
+            preferred_language: payload.lang,
+          });
+          setSess({ ...sess, user: updatedUser });
+          setLang(updatedUser.preferred_language || payload.lang || 'en');
+          showToast('Profile saved.');
+          return '';
+        } catch (err) {
+          return err.message || t('Failed to save profile.');
+        }
+      }
+
       if (newPw) {
         if (curPw !== citizen.p) return t('Current password is incorrect.');
         if (newPw.length < 8) return t('Password must be at least 8 characters.');
@@ -1238,7 +1246,20 @@ export function AppProvider({ children }) {
       showToast('Profile saved.');
       return '';
     },
-    [currentCitizen, deptById, showToast, state.admin.p, state.citizens, state.depts, t, updateState]
+    [
+      apiMode,
+      currentCitizen,
+      deptById,
+      setLang,
+      setSess,
+      sess,
+      showToast,
+      state.admin.p,
+      state.citizens,
+      state.depts,
+      t,
+      updateState,
+    ]
   );
 
   const registerCitizen = useCallback(
@@ -1342,7 +1363,6 @@ export function AppProvider({ children }) {
     addServiceAvailability,
     replaceServiceAvailability,
     markAnnouncementRead,
-    setRequestStatus,
     toggleUnavailableDay,
     previewCitizenRequest,
     submitCitizenRequest,

@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { summarizeDemand } from '../../utils/ai';
 import { serviceApi } from '../../utils/api';
-import { fmtDateTime, statusChipClass } from '../../utils/helpers';
+import { fmtDateTime } from '../../utils/helpers';
 import PageHeader from '../common/PageHeader';
 
 export default function DeptRequests({
@@ -13,7 +13,13 @@ export default function DeptRequests({
   onSummarize,
   onSummaryHandled,
 }) {
-  const { state, apiMode, planSelectedCities, setRequestStatus, t, tWord } = useApp();
+  const {
+    state,
+    apiMode,
+    planSelectedCities,
+    t,
+    tWord,
+  } = useApp();
   const [selectedCities, setSelectedCities] = useState(() => new Set());
   const [selectedDistrict, setSelectedDistrict] = useState('');
   const [aiSummary, setAiSummary] = useState(null);
@@ -199,14 +205,12 @@ export default function DeptRequests({
                 <th>{t('Language')}</th>
                 <th>{t('Request')}</th>
                 <th>{t('Submitted at')}</th>
-                <th>{t('Status')}</th>
               </tr>
             </thead>
             <tbody>
               {recentReqs.length ? (
                 recentReqs.map((r) => {
                   const citizen = state.citizens.find((x) => x.id === r.cid) || {};
-                  const ev = state.events.find((x) => x.id === r.eid);
                   return (
                     <tr key={r.id}>
                       <td>{r.citizenName || citizen.name || '\u2013'}</td>
@@ -233,37 +237,12 @@ export default function DeptRequests({
                           ? fmtDateTime(r.submitted_at || r.t)
                           : '\u2013'}
                       </td>
-                      <td>
-                        <span className={`chip ${statusChipClass(r.status)}`}>{t(r.status)}</span>
-                        {ev && ev.status === 'Completed' && (
-                          <>
-                            {' '}
-                            {r.status === 'Follow-up' ? (
-                              <button
-                                type="button"
-                                className="btn sm"
-                                onClick={() => setRequestStatus(r.id, 'Completed')}
-                              >
-                                {t('Mark done')}
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                className="btn sm"
-                                onClick={() => setRequestStatus(r.id, 'Follow-up')}
-                              >
-                                {t('Needs follow-up')}
-                              </button>
-                            )}
-                          </>
-                        )}
-                      </td>
                     </tr>
                   );
                 })
               ) : (
                 <tr>
-                  <td colSpan={6} className="empty">
+                  <td colSpan={5} className="empty">
                     {t('No requests yet.')}
                   </td>
                 </tr>

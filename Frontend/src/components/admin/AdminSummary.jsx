@@ -4,7 +4,7 @@ import { fmt } from '../../utils/helpers';
 import PageHeader from '../common/PageHeader';
 
 export default function AdminSummary() {
-  const { state, t } = useApp();
+  const { state, apiMode, t } = useApp();
   const { reqs, feedback, depts, campaigns, events } = state;
 
   const avg = feedback.length
@@ -12,7 +12,7 @@ export default function AdminSummary() {
     : '\u2013';
 
   const upcoming = [...events]
-    .filter((e) => e.status !== 'Completed')
+    .filter((e) => !['Completed', 'Cancelled'].includes(e.status))
     .sort((a, b) => a.date.localeCompare(b.date));
 
   const stats = [

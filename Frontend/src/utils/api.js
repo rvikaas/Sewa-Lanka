@@ -213,6 +213,12 @@ export const usersApi = {
   getMe(token) {
     return apiRequest('/api/users/me', { token });
   },
+  updateMe(payload) {
+    return apiRequest('/api/users/me', {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  },
 };
 
 /* ---- Backend Citizen API ---- */

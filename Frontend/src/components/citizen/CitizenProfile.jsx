@@ -3,7 +3,7 @@ import { useApp } from '../../context/AppContext';
 import PasswordFields from '../common/PasswordFields';
 
 export default function CitizenProfile({ citizen }) {
-  const { state, saveProfile, t } = useApp();
+  const { state, apiMode, saveProfile, t } = useApp();
   const [name, setName] = useState(citizen.name);
   const [city, setCity] = useState(citizen.city);
   const [district, setDistrict] = useState(citizen.district);
@@ -12,21 +12,27 @@ export default function CitizenProfile({ citizen }) {
   const [curPw, setCurPw] = useState('');
   const [newPw, setNewPw] = useState('');
   const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
 
   const handleSave = async () => {
-    const err = await saveProfile('c', {
-      name,
-      city,
-      district,
-      lang: prefLang,
-      email,
-      curPw,
-      newPw,
-    });
-    setError(err);
-    if (!err) {
-      setCurPw('');
-      setNewPw('');
+    setSaving(true);
+    try {
+      const err = await saveProfile('c', {
+        name,
+        city,
+        district,
+        lang: prefLang,
+        email,
+        curPw,
+        newPw,
+      });
+      setError(err);
+      if (!err) {
+        setCurPw('');
+        setNewPw('');
+      }
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -57,19 +63,23 @@ export default function CitizenProfile({ citizen }) {
         <option value="ta">{'\u0ba4\u0bae\u0bbf\u0bb4\u0bcd'}</option>
       </select>
 
-      <label htmlFor="c5">{t('Email')}</label>
-      <input id="c5" value={email} onChange={(e) => setEmail(e.target.value)} />
+      {!apiMode && (
+        <>
+          <label htmlFor="c5">{t('Email')}</label>
+          <input id="c5" value={email} onChange={(e) => setEmail(e.target.value)} />
 
-      <PasswordFields
-        curPw={curPw}
-        onCurPwChange={setCurPw}
-        newPw={newPw}
-        onNewPwChange={setNewPw}
-        error={error}
-      />
+          <PasswordFields
+            curPw={curPw}
+            onCurPwChange={setCurPw}
+            newPw={newPw}
+            onNewPwChange={setNewPw}
+            error={error}
+          />
+        </>
+      )}
 
-      <button type="button" className="btn p" onClick={handleSave}>
-        {t('Save profile')}
+      <button type="button" className="btn p" onClick={handleSave} disabled={saving}>
+        {saving ? t('Saving...') : t('Save profile')}
       </button>
     </div>
   );
