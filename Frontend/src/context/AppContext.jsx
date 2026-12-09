@@ -399,12 +399,30 @@ export function AppProvider({ children }) {
   );
 
   useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+      const queryParams = new URLSearchParams(window.location.search);
+      const isEmailConfirmationCallback =
+        hashParams.get('access_token') ||
+        hashParams.get('error') ||
+        queryParams.get('code') ||
+        queryParams.get('error');
+
+      if (isEmailConfirmationCallback) {
+        setAccessToken('');
+        setSess(null);
+        window.history.replaceState(null, '', '/login');
+        return;
+      }
+    }
+
     const token = getAccessToken();
     if (!token) return;
     if (sess?.api) {
       refreshBackendData(sess);
       return;
     }
+
     usersApi
       .getMe(token)
       .then((user) => {
@@ -417,7 +435,7 @@ export function AppProvider({ children }) {
       .catch(() => {
         setAccessToken('');
       });
-    // Only run on initial mount to restore token session
+    // Only run on initial mount to restore an existing sign-in session
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

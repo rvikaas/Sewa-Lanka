@@ -155,12 +155,39 @@ export async function supabaseSignInWithPassword({ email, phone, password }) {
   return data;
 }
 
+export async function supabaseGetUser(token = getAccessToken()) {
+  if (!isSupabaseConfigured()) {
+    throw new Error('Supabase Auth is not configured (VITE_SUPABASE_ANON_KEY missing).');
+  }
+  if (!token) throw new Error('No access token available.');
+
+  const res = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+    headers: {
+      apikey: SUPABASE_ANON_KEY,
+      Authorization: `Bearer ${token}`,
+    },
+  });
+  const data = await parseResponse(res);
+  if (!res.ok) {
+    throw new Error(data?.msg || data?.message || 'Could not load authenticated user');
+  }
+  return data;
+}
+
 export async function supabaseSignUp({ email, phone, password, data }) {
   if (!isSupabaseConfigured()) {
     throw new Error('Supabase Auth is not configured (VITE_SUPABASE_ANON_KEY missing).');
   }
-  const body = email ? { email, password, data } : { phone, password, data };
-  const res = await fetch(`${SUPABASE_URL}/auth/v1/signup`, {
+
+  const redirectTo = (import.meta.env.VITE_SUPABASE_EMAIL_REDIRECT_TO || '').trim()
+    || (typeof window !== 'undefined' ? `${window.location.origin}/login` : '');
+  const body = email
+    ? { email, password, data, ...(redirectTo ? { redirect_to: redirectTo } : {}) }
+    : { phone, password, data, ...(redirectTo ? { redirect_to: redirectTo } : {}) };
+  const signupUrl = redirectTo
+    ? `${SUPABASE_URL}/auth/v1/signup?redirect_to=${encodeURIComponent(redirectTo)}`
+    : `${SUPABASE_URL}/auth/v1/signup`;
+  const res = await fetch(signupUrl, {
     method: 'POST',
     headers: {
       apikey: SUPABASE_ANON_KEY,
