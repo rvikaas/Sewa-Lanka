@@ -1,0 +1,17 @@
+# Environment variables
+.env
+.env.*
+
+# Frontend (Node.js)
+frontend/node_modules/
+frontend/dist/
+frontend/build/
+
+# Backend (Python)
+src/backend/.venv/
+src/backend/__pycache__/
+src/backend/*.pyc
+
+# Python environment files
+*.py[cod]
+
