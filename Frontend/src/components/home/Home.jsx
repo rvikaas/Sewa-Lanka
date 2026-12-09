@@ -1,113 +1,216 @@
-import React from 'react';
-import logoImg from '../../assets/logo.png';
-import flagLight from '../../assets/flag-light.jpg';
-import { useApp } from '../../context/AppContext';
-import LanguageSwitcher from '../common/LanguageSwitcher';
-import './home.css';
+import { useState } from "react";
+import { MapPin, Menu, X, MessageSquareText, Route, CalendarCheck, Languages, CircleHelp, Bus } from "lucide-react";
+import heroImage from "../../assets/logo.png";
+import "./home.css";
 
-const roles = [
-  {
-    icon: '👤',
-    title: 'Citizen',
-    text: 'Tell us what you need, get matched to the right service, and track your requests.',
-    action: 'Citizen portal',
-    href: '/login',
-  },
-  {
-    icon: '🏛️',
-    title: 'Government department',
-    text: 'Review demand, plan mobile service days, and coordinate your department team.',
-    action: 'Department access',
-    href: '/admin',
-  },
-  {
-    icon: '🛠️',
-    title: 'Service office',
-    text: 'Receive assigned requests and update residents on the progress of their services.',
-    action: 'Officer sign in',
-    href: '/service',
-  },
+/*
+ * Map these to the routes that already exist in your app. Any value left as
+ * null falls back to an in-page anchor, so nothing points at an invented route.
+ * Example: signIn: "/login"
+ */
+const ROUTES = {
+  signIn: "/login",
+  about: null,
+};
+
+const HERO_IMAGE = heroImage;
+
+const href = (key, fallback) => ROUTES[key] || fallback;
+
+const NAV = [
+  { label: "Home", to: "#top" },
+  { label: "How It Works", to: "#how-it-works" },
+  { label: "Citizens", to: "#citizens" },
+  { label: "About Us", to: ROUTES.about || "#about" },
 ];
 
-const steps = [
-  {
-    title: 'Choose your role',
-    text: 'Citizens, departments and service offices have a dedicated portal.',
-  },
-  {
-    title: 'Describe or review needs',
-    text: 'Requests are organised clearly and matched to the responsible service.',
-  },
-  {
-    title: 'Plan and deliver',
-    text: 'Teams coordinate schedules and keep everyone informed of the outcome.',
-  },
+function Logo({ light = false }) {
+  return (
+    <a href="#top" className={`sl-logo${light ? " sl-logo--light" : ""}`} aria-label="SewaLanka home">
+      <span className="sl-logo__word">SewaLanka</span>
+    </a>
+  );
+}
+
+function Navbar() {
+  const [open, setOpen] = useState(false);
+  return (
+    <header className="sl-header">
+      <div className="sl-container sl-nav">
+        <Logo />
+        <nav className={`sl-nav__links${open ? " is-open" : ""}`} aria-label="Primary">
+          {NAV.map((n) => (
+            <a key={n.label} href={n.to} onClick={() => setOpen(false)}>{n.label}</a>
+          ))}
+          <div className="sl-nav__mobile-actions">
+            <a className="sl-btn sl-btn--primary" href={href("signIn", "#top")}>Sign In</a>
+          </div>
+        </nav>
+        <div className="sl-nav__right">
+          <a className="sl-btn sl-btn--outline sl-nav__signin" href={href("signIn", "#top")}>Sign In</a>
+          <button
+            type="button"
+            className="sl-nav__toggle"
+            aria-expanded={open}
+            aria-label={open ? "Close menu" : "Open menu"}
+            onClick={() => setOpen(!open)}
+          >
+            {open ? <X size={22} /> : <Menu size={22} />}
+          </button>
+        </div>
+      </div>
+    </header>
+  );
+}
+
+function Photo({ src, alt, label }) {
+  if (src) return <img src={src} alt={alt} loading="lazy" decoding="async" />;
+  return (
+    <div className="sl-photo-slot" role="img" aria-label={alt}>
+      <span>{label}</span>
+    </div>
+  );
+}
+
+function Hero() {
+  return (
+    <section className="sl-hero" id="top">
+      <div className="sl-container sl-hero__grid">
+        <div className="sl-hero__copy">
+          <p className="sl-eyebrow">Public services, closer to you</p>
+          <h1>The services you need, closer to home.</h1>
+          <p className="sl-lead">
+            Tell us what you need in your own language. SewaLanka connects your request to the right
+            public service and helps bring essential services closer to your community.
+          </p>
+          <div className="sl-actions">
+            <a className="sl-btn sl-btn--primary sl-btn--lg" href="#how-it-works">Find a Mobile Service</a>
+            <a className="sl-btn sl-btn--outline sl-btn--lg" href="#how-it-works">How It Works</a>
+          </div>
+          <p className="sl-note"><Languages size={16} aria-hidden="true" /> Available in Sinhala, Tamil and English</p>
+        </div>
+        <figure className="sl-hero__media">
+          <Photo
+            src={HERO_IMAGE}
+            alt="Citizens speaking with government officers at service desks during a community mobile service campaign"
+            label=""
+          />
+        </figure>
+      </div>
+    </section>
+  );
+}
+
+const STEPS = [
+  { icon: MessageSquareText, title: "Tell us what you need", text: "Describe your requirement in Sinhala, Tamil or English using text or voice." },
+  { icon: Route, title: "Get connected to the right service", text: "SewaLanka understands your request and connects it with the relevant government service." },
+  { icon: CalendarCheck, title: "Access services in your community", text: "Discover mobile service campaigns organized around the needs of your community." },
 ];
+
+function HowItWorks() {
+  return (
+    <section className="sl-section sl-section--white" id="how-it-works">
+      <div className="sl-container">
+        <div className="sl-heading">
+          <h2>A simpler way to access public services</h2>
+          <p>Getting the help you need shouldn't require knowing which government office to visit.</p>
+        </div>
+        <ol className="sl-steps">
+          {STEPS.map(({ icon: Icon, title, text }, i) => (
+            <li key={title} className="sl-step">
+              <div className="sl-step__top">
+                <span className="sl-step__icon"><Icon size={24} strokeWidth={1.6} aria-hidden="true" /></span>
+                <span className="sl-step__num" aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
+              </div>
+              <h3>{title}</h3>
+              <p>{text}</p>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
+  );
+}
+
+const BENEFITS = [
+  { icon: Languages, title: "Speak your language", text: "Submit requests in Sinhala, Tamil or English." },
+  { icon: CircleHelp, title: "No need to know the department", text: "Simply explain what you need." },
+  { icon: Bus, title: "Save unnecessary trips", text: "Find relevant mobile service opportunities in your area." },
+];
+
+function Benefits() {
+  return (
+    <section className="sl-section" id="citizens">
+      <div className="sl-container sl-benefits">
+        <h2>Government services, made easier for everyone.</h2>
+        <ul>
+          {BENEFITS.map(({ icon: Icon, title, text }) => (
+            <li key={title}>
+              <Icon size={22} strokeWidth={1.6} aria-hidden="true" />
+              <div>
+                <h3>{title}</h3>
+                <p>{text}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+function FinalCTA() {
+  return (
+    <section className="sl-section sl-cta" id="about">
+      <div className="sl-container sl-cta__inner">
+        <h2>Bring essential services closer to your community.</h2>
+        <p>Start by telling us what you need. SewaLanka helps connect communities with the public services they depend on.</p>
+        <a className="sl-btn sl-btn--primary sl-btn--lg" href={href("signIn", "#top")}>Sign In to Get Started</a>
+      </div>
+    </section>
+  );
+}
+
+function Footer() {
+  return (
+    <footer className="sl-footer">
+      <div className="sl-container sl-footer__grid">
+        <div className="sl-footer__brand">
+          <Logo light />
+          <p>An AI-powered platform that helps coordinate mobile public services between citizens and government service offices in Sri Lanka.</p>
+        </div>
+        <nav aria-label="Footer">
+          <h4>Platform</h4>
+          <a href="#top">Home</a>
+          <a href="#how-it-works">How It Works</a>
+          <a href="#about">About Us</a>
+        </nav>
+        <div>
+          <h4>Citizen access</h4>
+          <a href="#how-it-works">How It Works</a>
+          <a href={href("signIn", "#top")}>Sign In</a>
+        </div>
+
+      </div>
+      <div className="sl-container sl-footer__legal">
+        <p>© {new Date().getFullYear()} SewaLanka. All rights reserved.</p>
+      </div>
+    </footer>
+  );
+}
 
 export default function Home() {
-  const { t } = useApp();
-
   return (
-    <div className="home-page">
-      <header className="home-header">
-        <a className="home-brand" href="/" aria-label="SewaLanka home">
-          <img src={logoImg} alt="" />
-          <span>
-            <strong>{t('SewaLanka - Government of Sri Lanka')}</strong>
-            <small>{t('AI Powered - Mobile Government Service Coordinator')}</small>
-          </span>
-        </a>
-        <LanguageSwitcher />
-      </header>
-
-      <main>
-        <section className="home-hero" aria-labelledby="home-heading">
-          <div className="home-hero-copy">
-            <span className="home-kicker">{t('Public service, brought closer')}</span>
-            <h1 id="home-heading">{t('Welcome to SewaLanka')}</h1>
-            <p>{t('One place to request services, coordinate departments and plan mobile government service days for every community.')}</p>
-            <a className="home-primary" href="/login">{t('Get started')}</a>
-          </div>
-          <div className="home-hero-art" aria-hidden="true">
-            <div className="home-orbit orbit-one" />
-            <div className="home-orbit orbit-two" />
-            <img src={logoImg} alt="" />
-          </div>
-        </section>
-
-        <section className="home-section" aria-labelledby="choose-heading">
-          <h2 id="choose-heading">{t('Choose where you belong')}</h2>
-          <div className="home-role-grid">
-            {roles.map((role) => (
-              <article className="home-role-card" key={role.title}>
-                <div className="home-role-icon" aria-hidden="true">{role.icon}</div>
-                <h3>{t(role.title)}</h3>
-                <p>{t(role.text)}</p>
-                <a className="home-role-action" href={role.href}>{t(role.action)} <span aria-hidden="true">→</span></a>
-              </article>
-            ))}
-          </div>
-        </section>
-
-        <section className="home-section home-how" aria-labelledby="how-heading">
-          <h2 id="how-heading">{t('How SewaLanka works')}</h2>
-          <div className="home-steps">
-            {steps.map((step, index) => (
-              <article className="home-step" key={step.title}>
-                <div className="home-step-number">{index + 1}</div>
-                <h3>{t(step.title)}</h3>
-                <p>{t(step.text)}</p>
-              </article>
-            ))}
-          </div>
-        </section>
+    <div className="sl">
+      <a className="sl-skip" href="#main">Skip to content</a>
+      <Navbar />
+      <main id="main">
+        <Hero />
+        <HowItWorks />
+        <Benefits />
+        <FinalCTA />
       </main>
-
-      <footer className="home-footer">
-        <span>{t('SewaLanka - Government of Sri Lanka')}</span>
-        <img src={flagLight} alt="Sri Lanka" />
-        <span>{t('SewaLanka')}</span>
-      </footer>
+      <Footer />
     </div>
   );
 }
