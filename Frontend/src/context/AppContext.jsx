@@ -535,7 +535,7 @@ export function AppProvider({ children }) {
         if (!token) {
           return {
             error: '',
-            message: t('Account created. Check your email to confirm your address, then sign in.'),
+            message: t('Account created. Please verify your email to continue.'),
           };
         }
         setAuthTokens(signUpRes);

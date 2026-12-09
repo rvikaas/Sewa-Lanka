@@ -200,6 +200,10 @@ export async function supabaseSignUp({ email, phone, password, data }) {
     const msg = responseData?.error_description || responseData?.msg || responseData?.message || 'Sign up failed';
     throw new Error(msg);
   }
+  const identities = responseData?.user?.identities ?? responseData?.identities;
+  if (Array.isArray(identities) && identities.length === 0) {
+    throw new Error('An account with this email already exists.');
+  }
   return responseData;
 }
 

@@ -29,7 +29,7 @@ function AppRouter() {
   let view;
   if (path === '/') {
     view = <Home />;
-  } else if (sess?.role === 'admin' && (path === '/admin' || path === '/')) {
+  } else if (sess?.role === 'admin' && (path === '/login' || path === '/admin')) {
     view = adminDeptId && !missingAdminDept ? (
       <DepartmentPortal deptId={adminDeptId} asAdmin />
     ) : (
@@ -37,7 +37,7 @@ function AppRouter() {
     );
   } else if (sess?.role === 'user' && currentCitizen && (path === '/login' || path === '/citizen')) {
     view = <CitizenPortal citizen={currentCitizen} />;
-  } else if (sess?.role === 'dept' && !missingDept && (path === '/admin' || path === '/service')) {
+  } else if (sess?.role === 'dept' && !missingDept && (path === '/login' || path === '/admin' || path === '/service')) {
     view = <DepartmentPortal deptId={sess.id} asAdmin={false} />;
   } else {
     view = <LoginPage />;
