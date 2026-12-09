@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { MapPin, Menu, X, MessageSquareText, Route, CalendarCheck, Languages, CircleHelp, Bus } from "lucide-react";
 import heroImage from "../../assets/logo.png";
+import { useApp } from "../../context/AppContext";
+import LanguageSwitcher from "../common/LanguageSwitcher";
 import "./home.css";
 
 /*
@@ -34,25 +36,27 @@ function Logo({ light = false }) {
 
 function Navbar() {
   const [open, setOpen] = useState(false);
+  const { t } = useApp();
   return (
     <header className="sl-header">
       <div className="sl-container sl-nav">
         <Logo />
         <nav className={`sl-nav__links${open ? " is-open" : ""}`} aria-label="Primary">
           {NAV.map((n) => (
-            <a key={n.label} href={n.to} onClick={() => setOpen(false)}>{n.label}</a>
+            <a key={n.label} href={n.to} onClick={() => setOpen(false)}>{t(n.label)}</a>
           ))}
           <div className="sl-nav__mobile-actions">
-            <a className="sl-btn sl-btn--primary" href={href("signIn", "#top")}>Sign In</a>
+            <a className="sl-btn sl-btn--primary" href={href("signIn", "#top")}>{t("Sign In")}</a>
           </div>
         </nav>
         <div className="sl-nav__right">
-          <a className="sl-btn sl-btn--outline sl-nav__signin" href={href("signIn", "#top")}>Sign In</a>
+          <LanguageSwitcher />
+          <a className="sl-btn sl-btn--outline sl-nav__signin" href={href("signIn", "#top")}>{t("Sign In")}</a>
           <button
             type="button"
             className="sl-nav__toggle"
             aria-expanded={open}
-            aria-label={open ? "Close menu" : "Open menu"}
+            aria-label={open ? t("Close menu") : t("Open menu")}
             onClick={() => setOpen(!open)}
           >
             {open ? <X size={22} /> : <Menu size={22} />}
@@ -73,26 +77,26 @@ function Photo({ src, alt, label }) {
 }
 
 function Hero() {
+  const { t } = useApp();
   return (
     <section className="sl-hero" id="top">
       <div className="sl-container sl-hero__grid">
         <div className="sl-hero__copy">
-          <p className="sl-eyebrow">Public services, closer to you</p>
-          <h1>The services you need, closer to home.</h1>
+          <p className="sl-eyebrow">{t("Public services, closer to you")}</p>
+          <h1>{t("The services you need, closer to home.")}</h1>
           <p className="sl-lead">
-            Tell us what you need in your own language. SewaLanka connects your request to the right
-            public service and helps bring essential services closer to your community.
+            {t("Tell us what you need in your own language. SewaLanka connects your request to the right public service and helps bring essential services closer to your community.")}
           </p>
           <div className="sl-actions">
-            <a className="sl-btn sl-btn--primary sl-btn--lg" href="#how-it-works">Find a Mobile Service</a>
-            <a className="sl-btn sl-btn--outline sl-btn--lg" href="#how-it-works">How It Works</a>
+            <a className="sl-btn sl-btn--primary sl-btn--lg" href="#how-it-works">{t("Find a Mobile Service")}</a>
+            <a className="sl-btn sl-btn--outline sl-btn--lg" href="#how-it-works">{t("How It Works")}</a>
           </div>
-          <p className="sl-note"><Languages size={16} aria-hidden="true" /> Available in Sinhala, Tamil and English</p>
+          <p className="sl-note"><Languages size={16} aria-hidden="true" /> {t("Available in Sinhala, Tamil and English")}</p>
         </div>
         <figure className="sl-hero__media">
           <Photo
             src={HERO_IMAGE}
-            alt="Citizens speaking with government officers at service desks during a community mobile service campaign"
+            alt={t("Citizens speaking with government officers at service desks during a community mobile service campaign")}
             label=""
           />
         </figure>
@@ -108,12 +112,13 @@ const STEPS = [
 ];
 
 function HowItWorks() {
+  const { t } = useApp();
   return (
     <section className="sl-section sl-section--white" id="how-it-works">
       <div className="sl-container">
         <div className="sl-heading">
-          <h2>A simpler way to access public services</h2>
-          <p>Getting the help you need shouldn't require knowing which government office to visit.</p>
+          <h2>{t("A simpler way to access public services")}</h2>
+          <p>{t("Getting the help you need shouldn't require knowing which government office to visit.")}</p>
         </div>
         <ol className="sl-steps">
           {STEPS.map(({ icon: Icon, title, text }, i) => (
@@ -122,8 +127,8 @@ function HowItWorks() {
                 <span className="sl-step__icon"><Icon size={24} strokeWidth={1.6} aria-hidden="true" /></span>
                 <span className="sl-step__num" aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
               </div>
-              <h3>{title}</h3>
-              <p>{text}</p>
+              <h3>{t(title)}</h3>
+              <p>{t(text)}</p>
             </li>
           ))}
         </ol>
@@ -139,17 +144,18 @@ const BENEFITS = [
 ];
 
 function Benefits() {
+  const { t } = useApp();
   return (
     <section className="sl-section" id="citizens">
       <div className="sl-container sl-benefits">
-        <h2>Government services, made easier for everyone.</h2>
+        <h2>{t("Government services, made easier for everyone.")}</h2>
         <ul>
           {BENEFITS.map(({ icon: Icon, title, text }) => (
             <li key={title}>
               <Icon size={22} strokeWidth={1.6} aria-hidden="true" />
               <div>
-                <h3>{title}</h3>
-                <p>{text}</p>
+                <h3>{t(title)}</h3>
+                <p>{t(text)}</p>
               </div>
             </li>
           ))}
@@ -160,49 +166,52 @@ function Benefits() {
 }
 
 function FinalCTA() {
+  const { t } = useApp();
   return (
     <section className="sl-section sl-cta" id="about">
       <div className="sl-container sl-cta__inner">
-        <h2>Bring essential services closer to your community.</h2>
-        <p>Start by telling us what you need. SewaLanka helps connect communities with the public services they depend on.</p>
-        <a className="sl-btn sl-btn--primary sl-btn--lg" href={href("signIn", "#top")}>Sign In to Get Started</a>
+        <h2>{t("Bring essential services closer to your community.")}</h2>
+        <p>{t("Start by telling us what you need. SewaLanka helps connect communities with the public services they depend on.")}</p>
+        <a className="sl-btn sl-btn--primary sl-btn--lg" href={href("signIn", "#top")}>{t("Sign In to Get Started")}</a>
       </div>
     </section>
   );
 }
 
 function Footer() {
+  const { t } = useApp();
   return (
     <footer className="sl-footer">
       <div className="sl-container sl-footer__grid">
         <div className="sl-footer__brand">
           <Logo light />
-          <p>An AI-powered platform that helps coordinate mobile public services between citizens and government service offices in Sri Lanka.</p>
+          <p>{t("An AI-powered platform that helps coordinate mobile public services between citizens and government service offices in Sri Lanka.")}</p>
         </div>
         <nav aria-label="Footer">
-          <h4>Platform</h4>
-          <a href="#top">Home</a>
-          <a href="#how-it-works">How It Works</a>
-          <a href="#about">About Us</a>
+          <h4>{t("Platform")}</h4>
+          <a href="#top">{t("Home")}</a>
+          <a href="#how-it-works">{t("How It Works")}</a>
+          <a href="#about">{t("About Us")}</a>
         </nav>
         <div>
-          <h4>Citizen access</h4>
-          <a href="#how-it-works">How It Works</a>
-          <a href={href("signIn", "#top")}>Sign In</a>
+          <h4>{t("Citizen access")}</h4>
+          <a href="#how-it-works">{t("How It Works")}</a>
+          <a href={href("signIn", "#top")}>{t("Sign In")}</a>
         </div>
 
       </div>
       <div className="sl-container sl-footer__legal">
-        <p>© {new Date().getFullYear()} SewaLanka. All rights reserved.</p>
+        <p>© {new Date().getFullYear()} SewaLanka. {t("All rights reserved.")}</p>
       </div>
     </footer>
   );
 }
 
 export default function Home() {
+  const { t } = useApp();
   return (
     <div className="sl">
-      <a className="sl-skip" href="#main">Skip to content</a>
+      <a className="sl-skip" href="#main">{t("Skip to content")}</a>
       <Navbar />
       <main id="main">
         <Hero />
