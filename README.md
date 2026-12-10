@@ -321,18 +321,30 @@ The backend follows a layered architecture:
 ## 15. Environment Variables and Configuration
 
 ### Backend (`Backend/.env`)
-- `SUPABASE_URL` — Your Supabase project URL.
-- `SUPABASE_KEY` — Your Supabase service/anon key used by the backend client.
+- `SUPABASE_URL` —  Supabase project URL.
+- `SUPABASE_KEY` — Supabase service/anon key used by the backend client.
 - `DATABASE_URL` — Async PostgreSQL connection string (e.g., `postgresql+asyncpg://...`).
 - `GEMINI_API_KEY` — Google Gemini API key.
 - `GEMINI_MODEL` — Gemini model name (optional; defaults to `gemini-2.5-flash`).
 
 ### Frontend (`Frontend/.env`)
 - `VITE_API_BASE_URL` — Base URL of the FastAPI backend (e.g., `http://127.0.0.1:8000`).
-- `VITE_SUPABASE_URL` — Your Supabase project URL.
-- `VITE_SUPABASE_ANON_KEY` — Your Supabase public anonymous key.
+- `VITE_SUPABASE_URL` —  Supabase project URL.
+- `VITE_SUPABASE_ANON_KEY` —  Supabase public anonymous key.
 - `VITE_SUPABASE_EMAIL_REDIRECT_TO` — Redirect URL after Supabase email confirmation.
 
+## Demo Access & Setup
+
+This project is not publicly deployed. To run the application locally, please contact us via email for the required configuration and setup resources.
+
+- Local setup and installation instructions.
+- Supabase database connection details.
+- Required API configuration.
+- Demo login credentials for Admin, Citizen, and Service accounts.
+
+> **Note:** The application uses a hosted Supabase database. Required credentials and configuration details will be shared securely.
+
+**For access, please contact us at:** vikaasit368@gmail.com
 ---
 
 ## 16. Installation and Setup Instructions
