@@ -1,6 +1,6 @@
-# SewaLanka — Government Mobile Service Coordination Platform
+# Sewa Lanka — Government Mobile Service Coordination Platform
 
-SewaLanka is a **Government Mobile Service Coordination Platform** that connects citizens with relevant government services through AI-powered request classification and coordinated mobile government service events.
+Sewa Lanka is a **Government Mobile Service Coordination Platform** that connects citizens with relevant government services through AI-powered request classification and coordinated mobile government service events.
 
 Citizens can describe their requirements in **Sinhala, Tamil, or English** (via text or voice/audio) without needing to know which government department or service handles their request. An AI classification pipeline powered by Google Gemini identifies the relevant government service, enabling administrators to organize mobile service events based on actual citizen demand and coordinate service officers.
 
@@ -344,7 +344,7 @@ This project is not publicly deployed. To run the application locally, please co
 
 > **Note:** The application uses a hosted Supabase database. Required credentials and configuration details will be shared securely.
 
-**For access, please contact us at:** vikaasit368@gmail.com
+For credentials, please contact us at: vikaasit368@gmail.com
 ---
 
 ## 16. Installation and Setup Instructions
